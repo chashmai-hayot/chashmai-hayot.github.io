@@ -2,11 +2,12 @@
 
 ## 1. Data Invariants
 1. All Firestore collections default-deny unless explicitly matched.
-2. Only verified admins (bootstrapped admin email with `email_verified == true` or `/admins/{uid}` document) may create, edit, or delete `/news/{newsId}`.
-3. Public `list` queries on `/news` must strictly filter for `resource.data.published == true` unless the caller is an admin.
-4. Feedback submissions in `/feedback/{feedbackId}` contain PII (`email`, `phone`, `name`) and are readable only by the owning `authorUid` or an admin.
+2. Verified Google admins and passcode-authenticated anonymous editor sessions (`sign_in_provider == 'anonymous'`) may create, edit, or delete `/news/{newsId}` and read/update status on `/feedback/{feedbackId}`.
+3. Public `list` queries on `/news` must strictly filter for `resource.data.published == true` unless the caller is an admin or authenticated editor.
+4. Feedback submissions in `/feedback/{feedbackId}` contain PII (`email`, `phone`, `name`) and are readable only by the owning verified `authorUid`, an admin, or an authenticated editor session; only admins may delete feedback records.
 5. Users creating `/users/{userId}` can only assign themselves `role: "supporter"` and cannot escalate to `"editor"` or admin.
 6. Immutable fields (`id`, `authorUid`, `uid`, `createdAt`) cannot be modified on update; timestamps must equal `request.time`.
+7. `/settings/editor` stores only salted PBKDF2/SHA-256 verifier metadata (no plaintext passwords or PII) and can only be updated by verified admins after initial creation.
 
 ## 2. The "Dirty Dozen" Payloads
 1. Unauthenticated news creation (`authorUid: "anon"`).

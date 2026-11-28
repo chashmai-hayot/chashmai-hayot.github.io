@@ -9,6 +9,7 @@ import {
   Globe,
   HardDrive,
   Image as ImageIcon,
+  KeyRound,
   Lock,
   LogOut,
   Plus,
@@ -22,8 +23,10 @@ import type { Translations } from '../data/translations';
 import {
   compressImageFile,
   deleteNewsArticle,
+  fetchTeamPasscodeConfig,
   saveLocalNews,
   saveNewsArticle,
+  saveTeamPasscodeConfig,
   seedCloudNews,
   subscribeToFeedback,
   updateFeedbackStatus,
@@ -43,12 +46,77 @@ interface AdminPanelProps {
 
 const LOCAL_PASSCODE_KEY = 'chashmai_hayot_local_editor_hash_v1';
 
-async function hashLocalPasscode(passcode: string, salt: string): Promise<string> {
+interface StoredPasscodeVerifier {
+  salt: string;
+  hash: string;
+  algorithm?: 'pbkdf2-sha256' | 'sha256';
+}
+
+function generateRandomSalt(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function hashLegacySha256(passcode: string, salt: string): Promise<string> {
   const data = new TextEncoder().encode(`${salt}:${passcode}`);
   const digest = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+async function hashPasscodePbkdf2(passcode: string, salt: string): Promise<string> {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(passcode),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: new TextEncoder().encode(salt),
+      iterations: 100000,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return Array.from(new Uint8Array(derivedBits))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function verifyPasscodeAgainstRecord(
+  passcode: string,
+  record: StoredPasscodeVerifier
+): Promise<boolean> {
+  if (record.algorithm === 'pbkdf2-sha256') {
+    const candidate = await hashPasscodePbkdf2(passcode, record.salt);
+    return candidate === record.hash;
+  }
+  const legacyCandidate = await hashLegacySha256(passcode, record.salt);
+  return legacyCandidate === record.hash;
+}
+
+function readLocalVerifier(): StoredPasscodeVerifier | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_PASSCODE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredPasscodeVerifier>;
+    if (parsed.salt && parsed.hash) {
+      return {
+        salt: parsed.salt,
+        hash: parsed.hash,
+        algorithm: parsed.algorithm,
+      };
+    }
+  } catch {
+    // Ignore malformed local storage
+  }
+  return null;
 }
 
 const EMPTY_FORM = {
@@ -77,20 +145,33 @@ export function AdminPanel({
   dataSource,
   onLocalRefresh,
 }: AdminPanelProps) {
-  const { user, isAdmin, authError, signInWithGoogle, signOutUser, clearAuthError } = useFirebase();
+  const {
+    user,
+    isAdmin,
+    isAnonymousEditor,
+    hasCloudEditorAccess,
+    authError,
+    signInWithGoogle,
+    signInAnonymouslyEditor,
+    signOutUser,
+    clearAuthError,
+  } = useFirebase();
 
-  const [authTab, setAuthTab] = useState<'google' | 'passcode'>('google');
-  const [hasLocalPasscode, setHasLocalPasscode] = useState<boolean>(() => {
-    try {
-      return Boolean(localStorage.getItem(LOCAL_PASSCODE_KEY));
-    } catch {
-      return false;
-    }
-  });
+  const [authTab, setAuthTab] = useState<'passcode' | 'google'>('passcode');
+  const [cloudVerifier, setCloudVerifier] = useState<StoredPasscodeVerifier | null>(null);
+  const [localVerifier, setLocalVerifier] = useState<StoredPasscodeVerifier | null>(() =>
+    readLocalVerifier()
+  );
+  const [verifierLoading, setVerifierLoading] = useState(false);
+
   const [passcodeInput, setPasscodeInput] = useState('');
   const [localSessionUnlocked, setLocalSessionUnlocked] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginBusy, setLoginBusy] = useState(false);
+
+  // Admin-only team passcode rotation UI
+  const [showRotatePasscode, setShowRotatePasscode] = useState(false);
+  const [newTeamPasscode, setNewTeamPasscode] = useState('');
 
   const [activeTab, setActiveTab] = useState<'news' | 'feedback'>('news');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -105,51 +186,181 @@ export function AdminPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const jsonImportRef = useRef<HTMLInputElement | null>(null);
 
-  const hasEditorAccess = isAdmin || localSessionUnlocked;
+  const hasEditorAccess = hasCloudEditorAccess || localSessionUnlocked;
+  const activeVerifier = cloudVerifier || localVerifier;
+  const hasConfiguredPasscode = Boolean(activeVerifier);
 
+  // Load shared team passcode hash from Firestore /settings/editor when panel opens
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setVerifierLoading(true);
+    fetchTeamPasscodeConfig()
+      .then((remote) => {
+        if (!active) return;
+        if (remote) {
+          const synced: StoredPasscodeVerifier = {
+            salt: remote.salt,
+            hash: remote.hash,
+            algorithm: remote.algorithm,
+          };
+          setCloudVerifier(synced);
+          setLocalVerifier(synced);
+          try {
+            localStorage.setItem(LOCAL_PASSCODE_KEY, JSON.stringify(synced));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      })
+      .finally(() => {
+        if (active) setVerifierLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  // Subscribe to Firestore feedback once editor/admin access is granted
   useEffect(() => {
     if (!open || !hasEditorAccess) return;
-    const unsub = subscribeToFeedback(isAdmin, user?.uid || null, (items) => {
+    const unsub = subscribeToFeedback(hasCloudEditorAccess, user?.uid || null, (items) => {
       setFeedbackList(items);
     });
     return () => unsub();
-  }, [open, hasEditorAccess, isAdmin, user?.uid]);
+  }, [open, hasEditorAccess, hasCloudEditorAccess, user?.uid]);
 
   if (!open) return null;
 
   const handlePasscodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
+    clearAuthError();
     setLoginBusy(true);
+
     try {
       const cleaned = passcodeInput.trim();
       if (cleaned.length < 6) {
-        throw new Error('Код должен содержать не менее 6 символов.');
+        throw new Error('Командный пароль должен содержать не менее 6 символов.');
       }
-      const existingRaw = localStorage.getItem(LOCAL_PASSCODE_KEY);
-      if (!existingRaw) {
-        const salt = Array.from(crypto.getRandomValues(new Uint8Array(12)))
-          .map((b) => b.toString(16).padStart(2, '0'))
-          .join('');
-        const hash = await hashLocalPasscode(cleaned, salt);
-        localStorage.setItem(LOCAL_PASSCODE_KEY, JSON.stringify({ salt, hash }));
-        setHasLocalPasscode(true);
-        setLocalSessionUnlocked(true);
-        setPasscodeInput('');
+
+      let verifierToPersist: StoredPasscodeVerifier | null = null;
+
+      if (!activeVerifier) {
+        // First-time team passcode setup -> derive strong PBKDF2 hash
+        const salt = generateRandomSalt();
+        const hash = await hashPasscodePbkdf2(cleaned, salt);
+        verifierToPersist = { salt, hash, algorithm: 'pbkdf2-sha256' };
+        try {
+          localStorage.setItem(LOCAL_PASSCODE_KEY, JSON.stringify(verifierToPersist));
+        } catch {
+          // Ignore storage quota errors
+        }
+        setLocalVerifier(verifierToPersist);
       } else {
-        const stored = JSON.parse(existingRaw) as { salt: string; hash: string };
-        const candidateHash = await hashLocalPasscode(cleaned, stored.salt);
-        if (candidateHash !== stored.hash) {
-          throw new Error('Неверный локальный код редактора.');
+        // Verify entered passcode against stored team verifier (cloud takes priority)
+        const matched = await verifyPasscodeAgainstRecord(cleaned, activeVerifier);
+        if (!matched) {
+          throw new Error('Неверный командный пароль. Проверьте раскладку и повторите попытку.');
+        }
+
+        // Upgrade legacy SHA-256 verifier if needed
+        if (!cloudVerifier && activeVerifier.algorithm !== 'pbkdf2-sha256') {
+          const salt = generateRandomSalt();
+          const hash = await hashPasscodePbkdf2(cleaned, salt);
+          verifierToPersist = { salt, hash, algorithm: 'pbkdf2-sha256' };
+          try {
+            localStorage.setItem(LOCAL_PASSCODE_KEY, JSON.stringify(verifierToPersist));
+          } catch {
+            // Ignore
+          }
+          setLocalVerifier(verifierToPersist);
+        } else if (!cloudVerifier) {
+          verifierToPersist = {
+            salt: activeVerifier.salt,
+            hash: activeVerifier.hash,
+            algorithm: activeVerifier.algorithm || 'sha256',
+          };
+        }
+      }
+
+      // Sign in anonymously to Firebase Auth in background for direct Firestore cloud access
+      const anonResult = await signInAnonymouslyEditor();
+      if (anonResult.user) {
+        if (!cloudVerifier && verifierToPersist) {
+          const savedRemote = await saveTeamPasscodeConfig(
+            {
+              salt: verifierToPersist.salt,
+              hash: verifierToPersist.hash,
+              algorithm: verifierToPersist.algorithm || 'pbkdf2-sha256',
+            },
+            false
+          );
+          if (savedRemote) {
+            setCloudVerifier(verifierToPersist);
+          }
         }
         setLocalSessionUnlocked(true);
         setPasscodeInput('');
+        setStatusBanner(
+          'Вход выполнен по командному паролю: синхронизация с облаком Firestore активна.'
+        );
+      } else {
+        const isAnonDisabled =
+          anonResult.errorCode === 'auth/operation-not-allowed' ||
+          anonResult.errorCode === 'auth/admin-restricted-operation';
+        setLocalSessionUnlocked(true);
+        setPasscodeInput('');
+        setStatusBanner(
+          isAnonDisabled
+            ? 'Пароль принят (открыт локальный режим). Чтобы сохранять новости и читать обращения в облаке Firestore, включите «Anonymous» в Firebase Console → Authentication → Sign-in method.'
+            : 'Пароль принят (локальный режим): облачная сессия Firebase временно недоступна.'
+        );
       }
     } catch (err) {
-      setLoginError(err instanceof Error ? err.message : 'Unable to verify passcode.');
+      setLoginError(err instanceof Error ? err.message : 'Ошибка проверки пароля.');
     } finally {
       setLoginBusy(false);
     }
+  };
+
+  const handleRotateTeamPasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newTeamPasscode.trim();
+    if (cleaned.length < 6) {
+      setStatusBanner('Новый командный пароль должен содержать не менее 6 символов.');
+      return;
+    }
+    const salt = generateRandomSalt();
+    const hash = await hashPasscodePbkdf2(cleaned, salt);
+    const updated: StoredPasscodeVerifier = { salt, hash, algorithm: 'pbkdf2-sha256' };
+    try {
+      localStorage.setItem(LOCAL_PASSCODE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore
+    }
+    setLocalVerifier(updated);
+
+    const savedRemote = await saveTeamPasscodeConfig(
+      { salt, hash, algorithm: 'pbkdf2-sha256' },
+      isAdmin
+    );
+    if (savedRemote) {
+      setCloudVerifier(updated);
+      setStatusBanner('Общий командный пароль обновлён в облаке Firestore для всех сотрудников.');
+    } else {
+      setStatusBanner('Командный пароль сохранён локально.');
+    }
+    setNewTeamPasscode('');
+    setShowRotatePasscode(false);
+  };
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    setLocalSessionUnlocked(false);
+    setShowForm(false);
+    setEditingId(null);
+    setStatusBanner(null);
   };
 
   const openNewForm = () => {
@@ -221,7 +432,9 @@ export function AdminPanel({
       contentTj: prev.contentTj || sourceContent,
       contentEn: prev.contentEn || sourceContent,
     }));
-    setStatusBanner('Пустые языковые поля заполнены. При необходимости отредактируйте таджикскую и английскую вкладки.');
+    setStatusBanner(
+      'Пустые языковые поля заполнены. При необходимости отредактируйте таджикскую и английскую вкладки.'
+    );
   };
 
   const handleSaveNews = async (e: React.FormEvent) => {
@@ -229,14 +442,14 @@ export function AdminPanel({
     setSaving(true);
     setStatusBanner(null);
     try {
-      const result = await saveNewsArticle(form, Boolean(editingId), isAdmin);
+      const result = await saveNewsArticle(form, Boolean(editingId), hasCloudEditorAccess);
       onLocalRefresh();
       setShowForm(false);
       setEditingId(null);
       setStatusBanner(
         result.savedTo === 'firestore'
-          ? 'Новость опубликована в облаке Firestore и видна всем пользователям.'
-          : 'Новость сохранена локально (для облачной синхронизации войдите через Google-аккаунт).'
+          ? 'Новость опубликована в облаке Firestore и сразу видна всем посетителям сайта.'
+          : 'Новость сохранена локально (включите анонимный вход в Firebase Auth для облачной синхронизации).'
       );
     } catch (err) {
       setStatusBanner(err instanceof Error ? err.message : 'Ошибка сохранения.');
@@ -247,9 +460,11 @@ export function AdminPanel({
 
   const handleDeleteNews = async (id: string) => {
     try {
-      await deleteNewsArticle(id, isAdmin);
+      const deletedFrom = await deleteNewsArticle(id, hasCloudEditorAccess);
       onLocalRefresh();
-      setStatusBanner('Новость удалена.');
+      setStatusBanner(
+        deletedFrom === 'firestore' ? 'Новость удалена из облака Firestore.' : 'Новость удалена.'
+      );
     } catch (err) {
       setStatusBanner(err instanceof Error ? err.message : 'Ошибка удаления.');
     }
@@ -278,7 +493,7 @@ export function AdminPanel({
       );
       if (imported.length === 0) throw new Error('No valid news articles found in JSON.');
       saveLocalNews(imported);
-      if (isAdmin) {
+      if (hasCloudEditorAccess) {
         await seedCloudNews(imported);
       }
       onLocalRefresh();
@@ -341,15 +556,6 @@ export function AdminPanel({
               <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl gap-1">
                 <button
                   type="button"
-                  onClick={() => setAuthTab('google')}
-                  className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    authTab === 'google' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
-                  }`}
-                >
-                  {t.admin.googleTab}
-                </button>
-                <button
-                  type="button"
                   onClick={() => setAuthTab('passcode')}
                   className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                     authTab === 'passcode' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
@@ -357,17 +563,68 @@ export function AdminPanel({
                 >
                   {t.admin.passcodeTab}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthTab('google')}
+                  className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    authTab === 'google' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  {t.admin.googleTab}
+                </button>
               </div>
 
-              {authTab === 'google' ? (
+              {authTab === 'passcode' ? (
+                <form onSubmit={handlePasscodeSubmit} className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 space-y-1">
+                    {!hasConfiguredPasscode && (
+                      <div className="font-semibold">{t.admin.setupTitle}</div>
+                    )}
+                    <p>{!hasConfiguredPasscode ? t.admin.setupDesc : t.admin.localModeHint}</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      {t.admin.passcodeLabel}
+                    </label>
+                    <input
+                      type="password"
+                      value={passcodeInput}
+                      onChange={(e) => setPasscodeInput(e.target.value)}
+                      required
+                      minLength={6}
+                      placeholder="••••••"
+                      autoComplete="current-password"
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+                  {(loginError || authError) && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                      {loginError || authError}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={loginBusy || verifierLoading}
+                    className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    {loginBusy
+                      ? 'Подключение к облаку Firestore...'
+                      : verifierLoading
+                        ? 'Проверка настроек...'
+                        : !hasConfiguredPasscode
+                          ? t.admin.setupBtn
+                          : t.admin.loginBtn}
+                  </button>
+                </form>
+              ) : (
                 <div className="space-y-4">
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    Войдите через корпоративный или административный аккаунт Google для прямой публикации новостей в облако Firestore и управления обращениями.
+                    Вход для главного администратора организации через Google-аккаунт (позволяет также изменять командный пароль и удалять записи обращений).
                   </p>
-                  {user && !isAdmin && (
+                  {user && !user.isAnonymous && !isAdmin && (
                     <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
                       <div>
-                        Вы вошли как <strong>{user.email}</strong>, но у этого аккаунта нет прав администратора Firestore.
+                        Вы вошли как <strong>{user.email}</strong>, но у этого аккаунта нет прав главного администратора Firestore. Вы можете войти во вкладке «{t.admin.passcodeTab}».
                       </div>
                       <button
                         type="button"
@@ -394,41 +651,6 @@ export function AdminPanel({
                     {t.admin.googleSignIn}
                   </button>
                 </div>
-              ) : (
-                <form onSubmit={handlePasscodeSubmit} className="space-y-4">
-                  <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 space-y-1">
-                    {!hasLocalPasscode && (
-                      <div className="font-semibold">{t.admin.setupTitle}</div>
-                    )}
-                    <p>{!hasLocalPasscode ? t.admin.setupDesc : t.admin.localModeHint}</p>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      {t.admin.passcodeLabel}
-                    </label>
-                    <input
-                      type="password"
-                      value={passcodeInput}
-                      onChange={(e) => setPasscodeInput(e.target.value)}
-                      required
-                      minLength={6}
-                      placeholder="••••••"
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
-                    />
-                  </div>
-                  {loginError && (
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-                      {loginError}
-                    </div>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={loginBusy}
-                    className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors cursor-pointer"
-                  >
-                    {!hasLocalPasscode ? t.admin.setupBtn : t.admin.loginBtn}
-                  </button>
-                </form>
               )}
             </div>
           ) : (
@@ -436,39 +658,83 @@ export function AdminPanel({
               {/* Toolbar & Sync Banner */}
               <div className="flex flex-wrap items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl p-4">
                 <div className="flex items-center gap-2.5 text-xs font-medium text-slate-700">
-                  {dataSource === 'firestore' || isAdmin ? (
+                  {hasCloudEditorAccess || dataSource === 'firestore' ? (
                     <Cloud className="w-4 h-4 text-teal-700 shrink-0" />
                   ) : (
                     <HardDrive className="w-4 h-4 text-amber-600 shrink-0" />
                   )}
-                  <span>{isAdmin ? t.admin.modeCloud : t.admin.modeDemo}</span>
-                  {user && (
+                  <span>{hasCloudEditorAccess ? t.admin.modeCloud : t.admin.modeDemo}</span>
+                  {isAdmin && user?.email && (
                     <span className="text-slate-500">· {user.email}</span>
+                  )}
+                  {isAnonymousEditor && !isAdmin && (
+                    <span className="text-teal-800 font-semibold">· Вход по паролю команды</span>
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {!isAdmin && (
+                  {isAdmin && (
                     <button
                       type="button"
-                      onClick={() => void signInWithGoogle()}
+                      onClick={() => setShowRotatePasscode((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg cursor-pointer"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Сменить командный пароль</span>
+                    </button>
+                  )}
+                  {!hasCloudEditorAccess && (
+                    <button
+                      type="button"
+                      onClick={() => void signInAnonymouslyEditor()}
                       className="px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors cursor-pointer"
                     >
-                      {t.admin.googleSignIn}
+                      Повторить вход в облако
                     </button>
                   )}
-                  {user && (
-                    <button
-                      type="button"
-                      onClick={() => void signOutUser()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 rounded-lg cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>{t.admin.googleSignOut}</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleSignOut()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 rounded-lg cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>{t.admin.googleSignOut}</span>
+                  </button>
                 </div>
               </div>
+
+              {isAdmin && showRotatePasscode && (
+                <form
+                  onSubmit={handleRotateTeamPasscode}
+                  className="bg-white border border-teal-200 rounded-xl p-4 flex flex-wrap items-center gap-3"
+                >
+                  <label className="text-xs font-semibold text-slate-800">
+                    Новый командный пароль (для всех сотрудников):
+                  </label>
+                  <input
+                    type="password"
+                    value={newTeamPasscode}
+                    onChange={(e) => setNewTeamPasscode(e.target.value)}
+                    minLength={6}
+                    required
+                    placeholder="Минимум 6 символов"
+                    className="flex-1 min-w-[200px] px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                  >
+                    Сохранить
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRotatePasscode(false)}
+                    className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  >
+                    Отмена
+                  </button>
+                </form>
+              )}
 
               {statusBanner && (
                 <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-xs font-medium text-teal-900 flex items-center justify-between gap-4">
@@ -518,14 +784,18 @@ export function AdminPanel({
                         </li>
                         <li>
                           <strong>Загрузите фото:</strong> нажмите{' '}
-                          <span className="font-semibold text-teal-800">«Загрузить фото с телефона / ПК»</span>{' '}
+                          <span className="font-semibold text-teal-800">
+                            «Загрузить фото с телефона / ПК»
+                          </span>{' '}
                           — снимок сожмётся автоматически, даже при слабом интернете.
                         </li>
                         <li>
                           <strong>Заполните 3 языка:</strong> введите текст на русском, затем нажмите{' '}
-                          <span className="font-semibold text-teal-800">«Заполнить пустые поля TJ / EN»</span>{' '}
+                          <span className="font-semibold text-teal-800">
+                            «Заполнить пустые поля TJ / EN»
+                          </span>{' '}
                           или переключите вкладки «Тоҷикӣ» и «English» для перевода и нажмите{' '}
-                          <span className="font-semibold text-teal-800">«Сохранить»</span>.
+                          <span className="font-semibold text-teal-800">«Опубликовать новость»</span>.
                         </li>
                       </ol>
                     </div>
@@ -540,13 +810,18 @@ export function AdminPanel({
                         </li>
                         <li>
                           <strong>Акс гузоред:</strong> тугмаи{' '}
-                          <span className="font-semibold text-teal-800">«Загрузить фото с телефона / ПК»</span>-ро
-                          пахш кунед — акс аз телефон худкор фишурда (камҳаҷм) мешавад.
+                          <span className="font-semibold text-teal-800">
+                            «Загрузить фото с телефона / ПК»
+                          </span>
+                          -ро пахш кунед — акс аз телефон худкор фишурда (камҳаҷм) мешавад.
                         </li>
                         <li>
-                          <strong>Ба 3 забон пур кунед:</strong> матнро нависед, тугмаи пуркунии худкорро пахш кунед ё варақаҳои{' '}
-                          <span className="font-semibold text-teal-800">«Тоҷикӣ» / «English»</span>-ро
-                          таҳрир карда, <span className="font-semibold text-teal-800">«Сабт / Сохранить»</span>-ро пахш намоед.
+                          <strong>Ба 3 забон пур кунед:</strong> матнро нависед, тугмаи пуркунии худкорро
+                          пахш кунед ё варақаҳои{' '}
+                          <span className="font-semibold text-teal-800">«Тоҷикӣ» / «English»</span>
+                          -ро таҳрир карда,{' '}
+                          <span className="font-semibold text-teal-800">«Нашри хабар»</span>-ро пахш
+                          намоед.
                         </li>
                       </ol>
                     </div>
@@ -590,7 +865,7 @@ export function AdminPanel({
                       <span>{t.admin.addNewsBtn}</span>
                     </button>
 
-                    {isAdmin && (
+                    {hasCloudEditorAccess && (
                       <button
                         type="button"
                         onClick={() => void handleSeedCloud()}
@@ -963,7 +1238,7 @@ export function AdminPanel({
                             )}
                           </div>
 
-                          {isAdmin && (
+                          {hasCloudEditorAccess && (
                             <select
                               value={fb.status}
                               onChange={(e) =>

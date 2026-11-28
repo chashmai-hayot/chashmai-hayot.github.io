@@ -61,7 +61,7 @@ import type {
 } from './types';
 
 export default function App() {
-  const { user, isAdmin, signInWithGoogle, signOutUser } = useFirebase();
+  const { user, hasCloudEditorAccess, signInWithGoogle, signOutUser } = useFirebase();
 
   const [lang, setLang] = useState<Language>(APP_CONFIG.DEFAULT_LANGUAGE);
   const t = TRANSLATIONS[lang];
@@ -158,12 +158,12 @@ export default function App() {
 
   // Subscribe to Firestore / Supabase / local news
   useEffect(() => {
-    const unsub = subscribeToNews(isAdmin, (items, source) => {
+    const unsub = subscribeToNews(hasCloudEditorAccess, (items, source) => {
       setNewsList(items);
       setDataSource(source);
     });
     return () => unsub();
-  }, [isAdmin]);
+  }, [hasCloudEditorAccess]);
 
   const selectedHub = useMemo(
     () => REGIONAL_HUBS.find((h) => h.id === selectedHubId) || REGIONAL_HUBS[0],
@@ -199,7 +199,7 @@ export default function App() {
   const filteredNews = useMemo(() => {
     const q = newsQuery.trim().toLowerCase();
     return newsList
-      .filter((item) => item.published !== false || isAdmin)
+      .filter((item) => item.published !== false || hasCloudEditorAccess)
       .filter((item) => (newsCategory === 'all' ? true : item.category === newsCategory))
       .filter((item) => {
         if (!q) return true;
@@ -209,7 +209,7 @@ export default function App() {
           lang === 'tj' ? item.excerptTj : lang === 'en' ? item.excerptEn : item.excerptRu;
         return title.toLowerCase().includes(q) || excerpt.toLowerCase().includes(q);
       });
-  }, [newsList, newsCategory, newsQuery, lang, isAdmin]);
+  }, [newsList, newsCategory, newsQuery, lang, hasCloudEditorAccess]);
 
   const handleFeedbackSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

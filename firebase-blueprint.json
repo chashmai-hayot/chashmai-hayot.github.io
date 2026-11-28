@@ -148,12 +148,33 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "name", "createdAt"]
+    },
+    "EditorSettings": {
+      "title": "EditorSettings",
+      "description": "Shared team passcode verifier metadata (salted PBKDF2 hash)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "salt": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "hash": { "type": "string", "minLength": 32, "maxLength": 256 },
+        "algorithm": {
+          "type": "string",
+          "enum": ["pbkdf2-sha256", "sha256"],
+          "maxLength": 32
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "salt", "hash", "algorithm", "updatedAt"]
     }
   },
   "firestore": {
     "/news/{newsId}": {
       "schema": { "$ref": "#/entities/NewsArticle" },
-      "description": "Publicly readable news articles managed by organization admins"
+      "description": "Publicly readable news articles managed by organization admins and authenticated passcode editors"
     },
     "/feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/FeedbackSubmission" },
@@ -166,6 +187,10 @@
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Admin role allowlist documents"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/EditorSettings" },
+      "description": "Shared team passcode hash configuration for editor portal login"
     }
   }
 }

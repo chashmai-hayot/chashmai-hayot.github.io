@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   orderBy,
@@ -26,8 +27,67 @@ export function sanitizeId(raw: string): string {
   return cleaned || `item-${Date.now()}`;
 }
 
+export interface TeamPasscodeConfig {
+  id: string;
+  salt: string;
+  hash: string;
+  algorithm: 'pbkdf2-sha256' | 'sha256';
+}
+
 export function hasSupabaseConfig(): boolean {
   return Boolean(APP_CONFIG.SUPABASE_URL.trim() && APP_CONFIG.SUPABASE_ANON_KEY.trim());
+}
+
+export async function fetchTeamPasscodeConfig(): Promise<TeamPasscodeConfig | null> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'editor'));
+    if (!snap.exists()) return null;
+    const data = snap.data() as Partial<TeamPasscodeConfig>;
+    if (!data.salt || !data.hash) return null;
+    return {
+      id: 'editor',
+      salt: data.salt,
+      hash: data.hash,
+      algorithm: data.algorithm === 'sha256' ? 'sha256' : 'pbkdf2-sha256',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveTeamPasscodeConfig(
+  record: { salt: string; hash: string; algorithm: 'pbkdf2-sha256' | 'sha256' },
+  allowOverwriteAsAdmin: boolean
+): Promise<boolean> {
+  if (!auth.currentUser) return false;
+  const ref = doc(db, 'settings', 'editor');
+  const path = 'settings/editor';
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        id: 'editor',
+        salt: record.salt,
+        hash: record.hash,
+        algorithm: record.algorithm,
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    }
+    if (allowOverwriteAsAdmin) {
+      await updateDoc(ref, {
+        salt: record.salt,
+        hash: record.hash,
+        algorithm: record.algorithm,
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    }
+    return false;
+  } catch (error) {
+    console.warn('Unable to sync team passcode settings to Firestore:', path, error);
+    return false;
+  }
 }
 
 export function loadLocalNews(): NewsArticle[] {
@@ -280,7 +340,7 @@ export async function deleteNewsArticle(
 
 export async function seedCloudNews(articles: NewsArticle[]): Promise<number> {
   if (!auth.currentUser) {
-    throw new Error('Sign in with Google Admin account first.');
+    throw new Error('Сначала войдите в панель редактора (по паролю команды или через Google).');
   }
   let count = 0;
   for (const item of articles) {
@@ -290,12 +350,33 @@ export async function seedCloudNews(articles: NewsArticle[]): Promise<number> {
       auth.currentUser.displayName || 'ОО «Чашмаи Ҳаёт»'
     );
     const path = `news/${normalized.id}`;
+    const docRef = doc(db, 'news', normalized.id);
     try {
-      await setDoc(doc(db, 'news', normalized.id), {
-        ...normalized,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      const existingSnap = await getDoc(docRef);
+      if (existingSnap.exists()) {
+        await updateDoc(docRef, {
+          titleRu: normalized.titleRu,
+          titleTj: normalized.titleTj,
+          titleEn: normalized.titleEn,
+          excerptRu: normalized.excerptRu,
+          excerptTj: normalized.excerptTj,
+          excerptEn: normalized.excerptEn,
+          contentRu: normalized.contentRu,
+          contentTj: normalized.contentTj,
+          contentEn: normalized.contentEn,
+          category: normalized.category,
+          date: normalized.date,
+          imageUrl: normalized.imageUrl,
+          published: normalized.published,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(docRef, {
+          ...normalized,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
       count += 1;
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);

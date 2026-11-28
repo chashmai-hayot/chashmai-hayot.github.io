@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInAnonymously,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { APP_CONFIG } from '../config';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
@@ -9,8 +14,11 @@ interface FirebaseContextValue {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
+  isAnonymousEditor: boolean;
+  hasCloudEditorAccess: boolean;
   authError: string | null;
   signInWithGoogle: () => Promise<User | null>;
+  signInAnonymouslyEditor: () => Promise<{ user: User | null; errorCode?: string }>;
   signOutUser: () => Promise<void>;
   clearAuthError: () => void;
 }
@@ -21,6 +29,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isAnonymousEditor, setIsAnonymousEditor] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,9 +38,19 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
 
       if (!currentUser) {
         setIsAdmin(false);
+        setIsAnonymousEditor(false);
         setAuthReady(true);
         return;
       }
+
+      if (currentUser.isAnonymous) {
+        setIsAdmin(false);
+        setIsAnonymousEditor(true);
+        setAuthReady(true);
+        return;
+      }
+
+      setIsAnonymousEditor(false);
 
       // Check admin status (bootstrapped email or /admins/{uid} record)
       const isBootstrapped =
@@ -94,10 +113,36 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInAnonymouslyEditor = async (): Promise<{
+    user: User | null;
+    errorCode?: string;
+  }> => {
+    setAuthError(null);
+    try {
+      if (auth.currentUser?.isAnonymous) {
+        setIsAnonymousEditor(true);
+        return { user: auth.currentUser };
+      }
+      const result = await signInAnonymously(auth);
+      setIsAnonymousEditor(true);
+      return { user: result.user };
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : undefined;
+      const msg = err instanceof Error ? err.message : 'Anonymous sign-in failed.';
+      setAuthError(msg);
+      return { user: null, errorCode: code };
+    }
+  };
+
   const signOutUser = async () => {
     setAuthError(null);
     try {
       await signOut(auth);
+      setIsAnonymousEditor(false);
+      setIsAdmin(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign out failed.';
       setAuthError(msg);
@@ -105,6 +150,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   };
 
   const clearAuthError = () => setAuthError(null);
+  const hasCloudEditorAccess = isAdmin || isAnonymousEditor;
 
   return (
     <FirebaseContext.Provider
@@ -112,8 +158,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         user,
         authReady,
         isAdmin,
+        isAnonymousEditor,
+        hasCloudEditorAccess,
         authError,
         signInWithGoogle,
+        signInAnonymouslyEditor,
         signOutUser,
         clearAuthError,
       }}

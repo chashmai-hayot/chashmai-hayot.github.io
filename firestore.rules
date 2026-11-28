@@ -35,11 +35,19 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.token.email == 'abdulloevhasan965@gmail.com';
     }
 
+    function isAnonymousEditor() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
     function isAdmin() {
       return isBootstrappedAdmin() || (
         isVerifiedUser() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
+    }
+
+    function isEditorOrAdmin() {
+      return isAdmin() || isAnonymousEditor();
     }
 
     // Entity Validators
@@ -128,23 +136,34 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidEditorSettings(data) {
+      return data.keys().hasAll(['id', 'salt', 'hash', 'algorithm', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'salt', 'hash', 'algorithm', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.salt is string && data.salt.size() >= 8 && data.salt.size() <= 128 &&
+        data.hash is string && data.hash.size() >= 32 && data.hash.size() <= 256 &&
+        data.algorithm is string && data.algorithm.size() <= 32 &&
+        data.algorithm in ['pbkdf2-sha256', 'sha256'] &&
+        data.updatedAt is timestamp;
+    }
+
     // Connection check document
     match /test/connection {
       allow get: if true;
     }
 
-    // Publicly readable news, admin-managed writes
+    // Publicly readable news; admins and passcode-authenticated anonymous editors can manage articles
     match /news/{newsId} {
-      allow get: if isValidId(newsId) && (existing().published == true || isAdmin());
-      allow list: if resource.data.published == true || isAdmin();
-      allow create: if isAdmin() &&
+      allow get: if isValidId(newsId) && (existing().published == true || isEditorOrAdmin());
+      allow list: if resource.data.published == true || isEditorOrAdmin();
+      allow create: if isEditorOrAdmin() &&
         isValidId(newsId) &&
         isValidNewsArticle(incoming()) &&
         incoming().id == newsId &&
         incoming().authorUid == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isAdmin() &&
+      allow update: if isEditorOrAdmin() &&
         isValidId(newsId) &&
         isValidNewsArticle(incoming()) &&
         incoming().id == existing().id &&
@@ -157,16 +176,16 @@ service cloud.firestore {
           'contentRu', 'contentTj', 'contentEn',
           'category', 'date', 'imageUrl', 'published', 'updatedAt'
         ]);
-      allow delete: if isAdmin() && isValidId(newsId);
+      allow delete: if isEditorOrAdmin() && isValidId(newsId);
     }
 
     // Closed collection for feedback, PSEA whistleblowing & partner inquiries
-    // Public/anonymous create is strictly schema-validated; reads/updates are locked to Admins (or verified author)
+    // Public/anonymous create is strictly schema-validated; reads/status updates allowed for Admins & anonymous editor sessions
     match /feedback/{feedbackId} {
       allow get: if isValidId(feedbackId) && (
-        isAdmin() || (isVerifiedUser() && existing().authorUid == request.auth.uid)
+        isEditorOrAdmin() || (isVerifiedUser() && existing().authorUid == request.auth.uid)
       );
-      allow list: if isAdmin() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
+      allow list: if isEditorOrAdmin() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
       allow create: if isValidId(feedbackId) &&
         isValidFeedbackSubmission(incoming()) &&
         incoming().id == feedbackId &&
@@ -176,7 +195,7 @@ service cloud.firestore {
           (isVerifiedUser() && incoming().authorUid == request.auth.uid) ||
           (incoming().authorUid == 'anonymous')
         );
-      allow update: if isAdmin() &&
+      allow update: if isEditorOrAdmin() &&
         isValidId(feedbackId) &&
         isValidFeedbackSubmission(incoming()) &&
         incoming().id == existing().id &&
@@ -185,6 +204,29 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // Shared team passcode verifier (non-PII salted hash only)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'editor';
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(settingId) &&
+        settingId == 'editor' &&
+        isValidEditorSettings(incoming()) &&
+        incoming().id == settingId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          !exists(/databases/$(database)/documents/settings/editor)
+        );
+      allow update: if isAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'editor' &&
+        isValidEditorSettings(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['salt', 'hash', 'algorithm', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(settingId);
     }
 
     // User profiles (PII isolated to owner & admin)
