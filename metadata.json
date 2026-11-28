@@ -1,0 +1,6 @@
+{
+  "name": "ОО «Чашмаи Ҳаёт» — PO Chashmai Hayot",
+  "description": "Официальный сайт общественной организации «Чашмаи Ҳаёт» (Худжанд, Таджикистан) — защита прав женщин, безопасная миграция, образование молодёжи и поддержка сообществ с 1998 года.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

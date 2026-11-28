@@ -1,0 +1,117 @@
+export type Language = 'tj' | 'ru' | 'en';
+
+export type NewsCategory = 'projects' | 'women_rights' | 'migration' | 'education' | 'events';
+
+export interface NewsArticle {
+  id: string;
+  titleRu: string;
+  titleTj: string;
+  titleEn: string;
+  excerptRu: string;
+  excerptTj: string;
+  excerptEn: string;
+  contentRu: string;
+  contentTj: string;
+  contentEn: string;
+  category: NewsCategory;
+  date: string; // YYYY-MM-DD
+  imageUrl: string;
+  authorUid: string;
+  authorName: string;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ProjectItem {
+  id: string;
+  status: 'active' | 'completed';
+  period: string;
+  imageUrl?: string;
+  donor: Record<Language, string>;
+  geography: Record<Language, string>;
+  title: Record<Language, string>;
+  summary: Record<Language, string>;
+  goals: Record<Language, string[]>;
+  results: Record<Language, string[]>;
+}
+
+export interface TeamMember {
+  id: string;
+  initials: string;
+  name: Record<Language, string>;
+  role: Record<Language, string>;
+  bio: Record<Language, string>;
+  accentBg: string;
+}
+
+export interface PolicyDocument {
+  id: string;
+  code: string;
+  updated: string;
+  title: Record<Language, string>;
+  summary: Record<Language, string>;
+  sections: Record<Language, Array<{ heading: string; body: string }>>;
+}
+
+export interface AnnualReportItem {
+  year: string;
+  code: string;
+  auditStatus: Record<Language, string>;
+  beneficiaries: string;
+  programsCount: string;
+  title: Record<Language, string>;
+  summary: Record<Language, string>;
+  highlights: Record<Language, string[]>;
+  donors: string[];
+}
+
+export interface RegionalHubItem {
+  id: string;
+  isHeadquarters?: boolean;
+  mapX: number;
+  mapY: number;
+  region: 'sughd' | 'khatlon';
+  name: Record<Language, string>;
+  role: Record<Language, string>;
+  focus: Record<Language, string>;
+  addressOrDesk: Record<Language, string>;
+  hotline: string;
+}
+
+export interface PublicationItem {
+  id: string;
+  year: string;
+  city: Record<Language, string>;
+  type: Record<Language, string>;
+  title: Record<Language, string>;
+  description: Record<Language, string>;
+}
+
+export interface FeedbackSubmission {
+  id: string;
+  type: 'contact' | 'volunteer' | 'anonymous_report' | 'partner_inquiry';
+  name: string;
+  email: string;
+  phone: string;
+  topic: string;
+  message: string;
+  isAnonymous: boolean;
+  status: 'new' | 'reviewed' | 'resolved';
+  authorUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ChatActionLink {
+  label: string;
+  action: 'scroll-contacts' | 'scroll-projects' | 'scroll-documents' | 'open-whistleblowing' | 'open-partner';
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+  actionLinks?: ChatActionLink[];
+  timestamp: string;
+}

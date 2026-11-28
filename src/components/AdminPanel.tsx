@@ -1,0 +1,997 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Cloud,
+  Download,
+  Edit3,
+  Globe,
+  HardDrive,
+  Image as ImageIcon,
+  Lock,
+  LogOut,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useFirebase } from '../contexts/FirebaseContext';
+import { INITIAL_SEED_NEWS } from '../data/ngoData';
+import type { Translations } from '../data/translations';
+import {
+  compressImageFile,
+  deleteNewsArticle,
+  saveLocalNews,
+  saveNewsArticle,
+  seedCloudNews,
+  subscribeToFeedback,
+  updateFeedbackStatus,
+} from '../services/storageService';
+import type { FeedbackSubmission, Language, NewsArticle, NewsCategory } from '../types';
+import { ResilientImage } from './ResilientImage';
+
+interface AdminPanelProps {
+  open: boolean;
+  onClose: () => void;
+  lang: Language;
+  t: Translations;
+  newsList: NewsArticle[];
+  dataSource: 'firestore' | 'supabase' | 'local';
+  onLocalRefresh: () => void;
+}
+
+const LOCAL_PASSCODE_KEY = 'chashmai_hayot_local_editor_hash_v1';
+
+async function hashLocalPasscode(passcode: string, salt: string): Promise<string> {
+  const data = new TextEncoder().encode(`${salt}:${passcode}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+const EMPTY_FORM = {
+  id: '',
+  category: 'events' as NewsCategory,
+  date: new Date().toISOString().slice(0, 10),
+  imageUrl: './src/assets/images/hero_community_meeting_1795893773186.jpg',
+  titleRu: '',
+  titleTj: '',
+  titleEn: '',
+  excerptRu: '',
+  excerptTj: '',
+  excerptEn: '',
+  contentRu: '',
+  contentTj: '',
+  contentEn: '',
+  published: true,
+};
+
+export function AdminPanel({
+  open,
+  onClose,
+  lang,
+  t,
+  newsList,
+  dataSource,
+  onLocalRefresh,
+}: AdminPanelProps) {
+  const { user, isAdmin, authError, signInWithGoogle, signOutUser, clearAuthError } = useFirebase();
+
+  const [authTab, setAuthTab] = useState<'google' | 'passcode'>('google');
+  const [hasLocalPasscode, setHasLocalPasscode] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(LOCAL_PASSCODE_KEY));
+    } catch {
+      return false;
+    }
+  });
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [localSessionUnlocked, setLocalSessionUnlocked] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginBusy, setLoginBusy] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<'news' | 'feedback'>('news');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [formLangTab, setFormLangTab] = useState<Language>('ru');
+  const [saving, setSaving] = useState(false);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [feedbackList, setFeedbackList] = useState<FeedbackSubmission[]>([]);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const jsonImportRef = useRef<HTMLInputElement | null>(null);
+
+  const hasEditorAccess = isAdmin || localSessionUnlocked;
+
+  useEffect(() => {
+    if (!open || !hasEditorAccess) return;
+    const unsub = subscribeToFeedback(isAdmin, user?.uid || null, (items) => {
+      setFeedbackList(items);
+    });
+    return () => unsub();
+  }, [open, hasEditorAccess, isAdmin, user?.uid]);
+
+  if (!open) return null;
+
+  const handlePasscodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setLoginBusy(true);
+    try {
+      const cleaned = passcodeInput.trim();
+      if (cleaned.length < 6) {
+        throw new Error('Код должен содержать не менее 6 символов.');
+      }
+      const existingRaw = localStorage.getItem(LOCAL_PASSCODE_KEY);
+      if (!existingRaw) {
+        const salt = Array.from(crypto.getRandomValues(new Uint8Array(12)))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+        const hash = await hashLocalPasscode(cleaned, salt);
+        localStorage.setItem(LOCAL_PASSCODE_KEY, JSON.stringify({ salt, hash }));
+        setHasLocalPasscode(true);
+        setLocalSessionUnlocked(true);
+        setPasscodeInput('');
+      } else {
+        const stored = JSON.parse(existingRaw) as { salt: string; hash: string };
+        const candidateHash = await hashLocalPasscode(cleaned, stored.salt);
+        if (candidateHash !== stored.hash) {
+          throw new Error('Неверный локальный код редактора.');
+        }
+        setLocalSessionUnlocked(true);
+        setPasscodeInput('');
+      }
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Unable to verify passcode.');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const openNewForm = () => {
+    setEditingId(null);
+    setForm({
+      ...EMPTY_FORM,
+      id: `news-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    setFormLangTab(lang);
+    setShowForm(true);
+    setStatusBanner(null);
+  };
+
+  const openEditForm = (item: NewsArticle) => {
+    setEditingId(item.id);
+    setForm({
+      id: item.id,
+      category: item.category,
+      date: item.date,
+      imageUrl: item.imageUrl,
+      titleRu: item.titleRu,
+      titleTj: item.titleTj,
+      titleEn: item.titleEn,
+      excerptRu: item.excerptRu,
+      excerptTj: item.excerptTj,
+      excerptEn: item.excerptEn,
+      contentRu: item.contentRu,
+      contentTj: item.contentTj,
+      contentEn: item.contentEn,
+      published: item.published,
+    });
+    setFormLangTab(lang);
+    setShowForm(true);
+    setStatusBanner(null);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file);
+      setForm((prev) => ({ ...prev, imageUrl: compressed }));
+      setStatusBanner('Фотография сжата и готова к публикации.');
+    } catch {
+      setStatusBanner('Не удалось обработать изображение. Попробуйте JPG или PNG.');
+    }
+  };
+
+  const handleCopyRuToEmpty = () => {
+    const sourceTitle = form.titleRu || form.titleTj || form.titleEn;
+    const sourceExcerpt = form.excerptRu || form.excerptTj || form.excerptEn || sourceTitle;
+    const sourceContent = form.contentRu || form.contentTj || form.contentEn || sourceExcerpt;
+
+    if (!sourceTitle.trim() || !sourceContent.trim()) {
+      setStatusBanner('Заполните заголовок и текст хотя бы на одном языке.');
+      return;
+    }
+
+    setForm((prev) => ({
+      ...prev,
+      titleRu: prev.titleRu || sourceTitle,
+      titleTj: prev.titleTj || sourceTitle,
+      titleEn: prev.titleEn || sourceTitle,
+      excerptRu: prev.excerptRu || sourceExcerpt,
+      excerptTj: prev.excerptTj || sourceExcerpt,
+      excerptEn: prev.excerptEn || sourceExcerpt,
+      contentRu: prev.contentRu || sourceContent,
+      contentTj: prev.contentTj || sourceContent,
+      contentEn: prev.contentEn || sourceContent,
+    }));
+    setStatusBanner('Пустые языковые поля заполнены. При необходимости отредактируйте таджикскую и английскую вкладки.');
+  };
+
+  const handleSaveNews = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setStatusBanner(null);
+    try {
+      const result = await saveNewsArticle(form, Boolean(editingId), isAdmin);
+      onLocalRefresh();
+      setShowForm(false);
+      setEditingId(null);
+      setStatusBanner(
+        result.savedTo === 'firestore'
+          ? 'Новость опубликована в облаке Firestore и видна всем пользователям.'
+          : 'Новость сохранена локально (для облачной синхронизации войдите через Google-аккаунт).'
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка сохранения.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteNews = async (id: string) => {
+    try {
+      await deleteNewsArticle(id, isAdmin);
+      onLocalRefresh();
+      setStatusBanner('Новость удалена.');
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка удаления.');
+    }
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(newsList, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chashmai-hayot-news-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as unknown;
+      if (!Array.isArray(parsed)) throw new Error('JSON must be an array of articles.');
+      const imported = parsed.filter(
+        (item): item is NewsArticle =>
+          Boolean(item && typeof item === 'object' && 'titleRu' in item && 'id' in item)
+      );
+      if (imported.length === 0) throw new Error('No valid news articles found in JSON.');
+      saveLocalNews(imported);
+      if (isAdmin) {
+        await seedCloudNews(imported);
+      }
+      onLocalRefresh();
+      setStatusBanner(`Импортировано новостей: ${imported.length}`);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка импорта JSON.');
+    }
+  };
+
+  const handleSeedCloud = async () => {
+    try {
+      const count = await seedCloudNews(newsList.length > 0 ? newsList : INITIAL_SEED_NEWS);
+      setStatusBanner(`Синхронизировано в облако Firestore: ${count} публикаций.`);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка облачной синхронизации.');
+    }
+  };
+
+  const getLocalizedTitle = (item: NewsArticle) =>
+    lang === 'tj' ? item.titleTj : lang === 'en' ? item.titleEn : item.titleRu;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.admin.title}
+    >
+      <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden">
+        {/* Top Bar */}
+        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-4 shrink-0">
+          <div>
+            <h2 className="text-lg font-bold font-editorial">{t.admin.title}</h2>
+            <p className="text-xs text-slate-300 mt-0.5">{t.admin.subtitle}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+            <span>{t.admin.close}</span>
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 sm:p-8 bg-slate-50">
+          {/* Authentication Gate */}
+          {!hasEditorAccess ? (
+            <div className="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Вход для сотрудников</h3>
+                  <p className="text-xs text-slate-500">ОО «Чашмаи Ҳаёт»</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl gap-1">
+                <button
+                  type="button"
+                  onClick={() => setAuthTab('google')}
+                  className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    authTab === 'google' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  {t.admin.googleTab}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthTab('passcode')}
+                  className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    authTab === 'passcode' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  {t.admin.passcodeTab}
+                </button>
+              </div>
+
+              {authTab === 'google' ? (
+                <div className="space-y-4">
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    Войдите через корпоративный или административный аккаунт Google для прямой публикации новостей в облако Firestore и управления обращениями.
+                  </p>
+                  {user && !isAdmin && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+                      <div>
+                        Вы вошли как <strong>{user.email}</strong>, но у этого аккаунта нет прав администратора Firestore.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void signOutUser()}
+                        className="underline font-semibold cursor-pointer"
+                      >
+                        Сменить аккаунт
+                      </button>
+                    </div>
+                  )}
+                  {authError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                      {authError}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearAuthError();
+                      void signInWithGoogle();
+                    }}
+                    className="w-full py-3 px-4 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    {t.admin.googleSignIn}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handlePasscodeSubmit} className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 space-y-1">
+                    {!hasLocalPasscode && (
+                      <div className="font-semibold">{t.admin.setupTitle}</div>
+                    )}
+                    <p>{!hasLocalPasscode ? t.admin.setupDesc : t.admin.localModeHint}</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      {t.admin.passcodeLabel}
+                    </label>
+                    <input
+                      type="password"
+                      value={passcodeInput}
+                      onChange={(e) => setPasscodeInput(e.target.value)}
+                      required
+                      minLength={6}
+                      placeholder="••••••"
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+                  {loginError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                      {loginError}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={loginBusy}
+                    className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    {!hasLocalPasscode ? t.admin.setupBtn : t.admin.loginBtn}
+                  </button>
+                </form>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* Toolbar & Sync Banner */}
+              <div className="flex flex-wrap items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl p-4">
+                <div className="flex items-center gap-2.5 text-xs font-medium text-slate-700">
+                  {dataSource === 'firestore' || isAdmin ? (
+                    <Cloud className="w-4 h-4 text-teal-700 shrink-0" />
+                  ) : (
+                    <HardDrive className="w-4 h-4 text-amber-600 shrink-0" />
+                  )}
+                  <span>{isAdmin ? t.admin.modeCloud : t.admin.modeDemo}</span>
+                  {user && (
+                    <span className="text-slate-500">· {user.email}</span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {!isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => void signInWithGoogle()}
+                      className="px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors cursor-pointer"
+                    >
+                      {t.admin.googleSignIn}
+                    </button>
+                  )}
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => void signOutUser()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 rounded-lg cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>{t.admin.googleSignOut}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {statusBanner && (
+                <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-xs font-medium text-teal-900 flex items-center justify-between gap-4">
+                  <span>{statusBanner}</span>
+                  <button
+                    type="button"
+                    onClick={() => setStatusBanner(null)}
+                    className="text-teal-700 hover:text-teal-950 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Compact Bilingual Staff Cheat-Sheet (RU / TJ) */}
+              <div className="bg-white border border-teal-200/80 rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setGuideOpen((prev) => !prev)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 bg-teal-50/70 hover:bg-teal-50 transition-colors text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold text-teal-950">
+                    <BookOpen className="w-4 h-4 text-teal-700 shrink-0" />
+                    <span>
+                      Памятка для сотрудников за 3 шага · Дастури кӯтоҳи корбар (RU / TJ)
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 shrink-0">
+                    <span>{guideOpen ? 'Свернуть / Пинҳон' : 'Открыть / Кушодан'}</span>
+                    {guideOpen ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </span>
+                </button>
+
+                {guideOpen && (
+                  <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed text-slate-700 border-t border-teal-100">
+                    <div className="space-y-2">
+                      <div className="font-bold text-slate-900">По-русски (3 шага):</div>
+                      <ol className="space-y-1.5 list-decimal list-inside">
+                        <li>
+                          <strong>Создайте новость:</strong> нажмите оранжевую кнопку{' '}
+                          <span className="font-semibold text-amber-700">«+ Добавить новость»</span>,
+                          выберите рубрику и дату.
+                        </li>
+                        <li>
+                          <strong>Загрузите фото:</strong> нажмите{' '}
+                          <span className="font-semibold text-teal-800">«Загрузить фото с телефона / ПК»</span>{' '}
+                          — снимок сожмётся автоматически, даже при слабом интернете.
+                        </li>
+                        <li>
+                          <strong>Заполните 3 языка:</strong> введите текст на русском, затем нажмите{' '}
+                          <span className="font-semibold text-teal-800">«Заполнить пустые поля TJ / EN»</span>{' '}
+                          или переключите вкладки «Тоҷикӣ» и «English» для перевода и нажмите{' '}
+                          <span className="font-semibold text-teal-800">«Сохранить»</span>.
+                        </li>
+                      </ol>
+                    </div>
+
+                    <div className="space-y-2 md:border-l md:border-slate-200 md:pl-4">
+                      <div className="font-bold text-slate-900">Бо забони тоҷикӣ (3 қадам):</div>
+                      <ol className="space-y-1.5 list-decimal list-inside">
+                        <li>
+                          <strong>Хабар созед:</strong> тугмаи норинҷии{' '}
+                          <span className="font-semibold text-amber-700">«+ Иловаи хабар»</span>-ро
+                          пахш карда, бахш ва санаро интихоб намоед.
+                        </li>
+                        <li>
+                          <strong>Акс гузоред:</strong> тугмаи{' '}
+                          <span className="font-semibold text-teal-800">«Загрузить фото с телефона / ПК»</span>-ро
+                          пахш кунед — акс аз телефон худкор фишурда (камҳаҷм) мешавад.
+                        </li>
+                        <li>
+                          <strong>Ба 3 забон пур кунед:</strong> матнро нависед, тугмаи пуркунии худкорро пахш кунед ё варақаҳои{' '}
+                          <span className="font-semibold text-teal-800">«Тоҷикӣ» / «English»</span>-ро
+                          таҳрир карда, <span className="font-semibold text-teal-800">«Сабт / Сохранить»</span>-ро пахш намоед.
+                        </li>
+                      </ol>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Sub-navigation + Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('news')}
+                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                      activeTab === 'news' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    {t.admin.tabNews} ({newsList.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('feedback')}
+                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                      activeTab === 'feedback'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {t.admin.tabFeedback} ({feedbackList.length})
+                  </button>
+                </div>
+
+                {activeTab === 'news' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={openNewForm}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>{t.admin.addNewsBtn}</span>
+                    </button>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSeedCloud()}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-teal-800 bg-white border border-teal-200 hover:bg-teal-50 rounded-lg cursor-pointer"
+                      >
+                        <Cloud className="w-3.5 h-3.5" />
+                        <span>{t.admin.seedCloudBtn}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleExportJson}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{t.admin.exportJson}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => jsonImportRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{t.admin.importJson}</span>
+                    </button>
+                    <input
+                      ref={jsonImportRef}
+                      type="file"
+                      accept="application/json"
+                      onChange={handleImportJson}
+                      className="hidden"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* News Editor Form */}
+              {activeTab === 'news' && showForm && (
+                <form
+                  onSubmit={handleSaveNews}
+                  className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                    <h3 className="text-base font-bold text-slate-900">
+                      {editingId ? t.admin.editNewsTitle : t.admin.newNewsTitle}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleCopyRuToEmpty}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Globe className="w-3.5 h-3.5" />
+                      <span>{t.admin.copyRuBtn}</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Рубрика / Категория
+                      </label>
+                      <select
+                        value={form.category}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, category: e.target.value as NewsCategory }))
+                        }
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                      >
+                        {Object.entries(t.news.categories).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Дата публикации
+                      </label>
+                      <input
+                        type="date"
+                        value={form.date}
+                        onChange={(e) => setForm((prev) => ({ ...prev, date: e.target.value }))}
+                        required
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                      />
+                    </div>
+
+                    <div className="flex items-end pb-1">
+                      <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.published}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, published: e.target.checked }))
+                          }
+                          className="w-4 h-4 accent-teal-700"
+                        />
+                        <span>Опубликовать на сайте</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Photo upload + preview */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center p-4 bg-slate-50 rounded-xl border border-slate-200">
+                    <div className="h-28 w-full rounded-lg overflow-hidden bg-slate-200">
+                      <ResilientImage
+                        src={form.imageUrl}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" />
+                          <span>Загрузить фото с телефона / ПК</span>
+                        </button>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                          className="hidden"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={form.imageUrl}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, imageUrl: e.target.value }))
+                        }
+                        placeholder="Или вставьте прямую ссылку URL на изображение..."
+                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Language tabs for Title / Excerpt / Content */}
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+                      {(['ru', 'tj', 'en'] as Language[]).map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => setFormLangTab(code)}
+                          className={`px-3 py-1 text-xs font-semibold rounded-md cursor-pointer ${
+                            formLangTab === code
+                              ? 'bg-white text-teal-800 shadow-xs'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          {code === 'ru' ? 'Русский' : code === 'tj' ? 'Тоҷикӣ' : 'English'}
+                        </button>
+                      ))}
+                    </div>
+
+                    {formLangTab === 'ru' && (
+                      <div className="space-y-3">
+                        <input
+                          type="text"
+                          required
+                          value={form.titleRu}
+                          onChange={(e) => setForm((p) => ({ ...p, titleRu: e.target.value }))}
+                          placeholder="Заголовок новости (RU) *"
+                          maxLength={200}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                        <textarea
+                          rows={2}
+                          required
+                          value={form.excerptRu}
+                          onChange={(e) => setForm((p) => ({ ...p, excerptRu: e.target.value }))}
+                          placeholder="Краткий анонс (RU) *"
+                          maxLength={600}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                        <textarea
+                          rows={5}
+                          required
+                          value={form.contentRu}
+                          onChange={(e) => setForm((p) => ({ ...p, contentRu: e.target.value }))}
+                          placeholder="Полный текст новости (RU) *"
+                          maxLength={12000}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                      </div>
+                    )}
+
+                    {formLangTab === 'tj' && (
+                      <div className="space-y-3">
+                        <input
+                          type="text"
+                          value={form.titleTj}
+                          onChange={(e) => setForm((p) => ({ ...p, titleTj: e.target.value }))}
+                          placeholder="Сарлавҳаи хабар (TJ) — агар холӣ монад, худкор пур мешавад"
+                          maxLength={200}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                        <textarea
+                          rows={2}
+                          value={form.excerptTj}
+                          onChange={(e) => setForm((p) => ({ ...p, excerptTj: e.target.value }))}
+                          placeholder="Матни мухтасар (TJ)"
+                          maxLength={600}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                        <textarea
+                          rows={5}
+                          value={form.contentTj}
+                          onChange={(e) => setForm((p) => ({ ...p, contentTj: e.target.value }))}
+                          placeholder="Матни пурраи хабар (TJ)"
+                          maxLength={12000}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                      </div>
+                    )}
+
+                    {formLangTab === 'en' && (
+                      <div className="space-y-3">
+                        <input
+                          type="text"
+                          value={form.titleEn}
+                          onChange={(e) => setForm((p) => ({ ...p, titleEn: e.target.value }))}
+                          placeholder="Headline (EN)"
+                          maxLength={200}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                        <textarea
+                          rows={2}
+                          value={form.excerptEn}
+                          onChange={(e) => setForm((p) => ({ ...p, excerptEn: e.target.value }))}
+                          placeholder="Short summary (EN)"
+                          maxLength={600}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                        <textarea
+                          rows={5}
+                          value={form.contentEn}
+                          onChange={(e) => setForm((p) => ({ ...p, contentEn: e.target.value }))}
+                          placeholder="Full article body (EN)"
+                          maxLength={12000}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowForm(false);
+                        setEditingId(null);
+                      }}
+                      className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                    >
+                      {t.admin.cancelBtn}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-5 py-2.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                    >
+                      {t.admin.saveBtn}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* News List */}
+              {activeTab === 'news' && (
+                <div className="space-y-3">
+                  {newsList.map((item) => (
+                    <div
+                      key={item.id}
+                      className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="flex items-center gap-4 min-w-0">
+                        <div className="w-16 h-16 rounded-lg overflow-hidden bg-slate-100 shrink-0">
+                          <ResilientImage
+                            src={item.imageUrl}
+                            alt={getLocalizedTitle(item)}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs text-slate-500 flex items-center gap-2 mb-1">
+                            <span className="font-semibold text-teal-800">
+                              {t.news.categories[item.category]}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">{item.date}</span>
+                            {!item.published && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-amber-700 font-semibold">Черновик</span>
+                              </>
+                            )}
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 truncate">
+                            {getLocalizedTitle(item)}
+                          </h4>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(item)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Редактировать</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteNews(item.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Удалить</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Feedback & Anonymous Reports Tab */}
+              {activeTab === 'feedback' && (
+                <div className="space-y-3">
+                  {feedbackList.length === 0 ? (
+                    <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
+                      Обращений пока нет. Новые сообщения и анонимные отчёты PSEA появятся здесь.
+                    </div>
+                  ) : (
+                    feedbackList.map((fb) => (
+                      <div
+                        key={fb.id}
+                        className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-teal-800">
+                              {fb.isAnonymous
+                                ? 'Анонимная жалоба (PSEA)'
+                                : fb.type === 'partner_inquiry'
+                                  ? 'Партнёрство / Поддержка'
+                                  : fb.type === 'volunteer'
+                                    ? 'Волонтёрство'
+                                    : 'Обращение гражданина'}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{fb.topic}</span>
+                            {!fb.isAnonymous && fb.name && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>
+                                  {fb.name} ({fb.phone || fb.email || '—'})
+                                </span>
+                              </>
+                            )}
+                          </div>
+
+                          {isAdmin && (
+                            <select
+                              value={fb.status}
+                              onChange={(e) =>
+                                void updateFeedbackStatus(
+                                  fb.id,
+                                  e.target.value as 'new' | 'reviewed' | 'resolved'
+                                )
+                              }
+                              className="px-2.5 py-1 text-xs font-medium border border-slate-300 rounded-lg bg-slate-50"
+                            >
+                              <option value="new">Новое</option>
+                              <option value="reviewed">В работе</option>
+                              <option value="resolved">Решено</option>
+                            </select>
+                          )}
+                        </div>
+                        <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
+                          {fb.message}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

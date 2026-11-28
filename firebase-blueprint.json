@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Multilingual news article published by PO Chashmai Hayot",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "titleRu": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "titleTj": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "excerptRu": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "excerptTj": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "excerptEn": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "contentRu": { "type": "string", "minLength": 10, "maxLength": 12000 },
+        "contentTj": { "type": "string", "minLength": 10, "maxLength": 12000 },
+        "contentEn": { "type": "string", "minLength": 10, "maxLength": 12000 },
+        "category": {
+          "type": "string",
+          "enum": ["projects", "women_rights", "migration", "education", "events"],
+          "maxLength": 32
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "imageUrl": { "type": "string", "maxLength": 350000 },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "titleRu",
+        "titleTj",
+        "titleEn",
+        "excerptRu",
+        "excerptTj",
+        "excerptEn",
+        "contentRu",
+        "contentTj",
+        "contentEn",
+        "category",
+        "date",
+        "imageUrl",
+        "authorUid",
+        "authorName",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FeedbackSubmission": {
+      "title": "FeedbackSubmission",
+      "description": "Confidential contact message, volunteer signup, partner inquiry, or PSEA whistleblowing report",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["contact", "volunteer", "anonymous_report", "partner_inquiry"],
+          "maxLength": 32
+        },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "topic": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 4000 },
+        "isAnonymous": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewed", "resolved"],
+          "maxLength": 24
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "type",
+        "name",
+        "email",
+        "phone",
+        "topic",
+        "message",
+        "isAnonymous",
+        "status",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user or volunteer profile",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": {
+          "type": "string",
+          "enum": ["supporter", "volunteer", "editor"],
+          "maxLength": 24
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Verified organization administrator allowlist record",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": { "type": "string", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "Publicly readable news articles managed by organization admins"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackSubmission" },
+      "description": "Closed collection for confidential beneficiary feedback, PSEA whistleblowing reports, and partner inquiries"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Signed-in user profiles isolated to owner and admins"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role allowlist documents"
+    }
+  }
+}

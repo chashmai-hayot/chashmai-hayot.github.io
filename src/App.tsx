@@ -1,0 +1,1697 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronDown,
+  Download,
+  Eye,
+  FileText,
+  Handshake,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Phone,
+  PieChart,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  UserCheck,
+  WifiOff,
+} from 'lucide-react';
+import { AdminPanel } from './components/AdminPanel';
+import { ChatAssistant } from './components/ChatAssistant';
+import { Header } from './components/Header';
+import {
+  AnnualReportModal,
+  ConfidentialReportModal,
+  downloadAnnualReportSummary,
+  LegalNoticeModal,
+  NewsArticleModal,
+  PartnerSupportModal,
+  PolicyDocumentModal,
+  ProjectDetailModal,
+} from './components/Modals';
+import { ResilientImage } from './components/ResilientImage';
+import { APP_CONFIG } from './config';
+import { useFirebase } from './contexts/FirebaseContext';
+import {
+  ANNUAL_REPORTS,
+  BUDGET_ALLOCATION,
+  FAQ_ITEMS,
+  NETWORKS_LIST,
+  PARTNERS_LIST,
+  POLICY_DOCUMENTS,
+  PROJECTS,
+  PUBLICATIONS,
+  REGIONAL_HUBS,
+  SIX_PARTY_SIGNATORIES,
+  TEAM_MEMBERS,
+  TIMELINE_MILESTONES,
+  WORK_DIRECTIONS,
+} from './data/ngoData';
+import { TRANSLATIONS } from './data/translations';
+import { loadLocalNews, submitFeedback, subscribeToNews } from './services/storageService';
+import type {
+  AnnualReportItem,
+  ChatActionLink,
+  Language,
+  NewsArticle,
+  NewsCategory,
+  PolicyDocument,
+  ProjectItem,
+} from './types';
+
+export default function App() {
+  const { user, isAdmin, signInWithGoogle, signOutUser } = useFirebase();
+
+  const [lang, setLang] = useState<Language>(APP_CONFIG.DEFAULT_LANGUAGE);
+  const t = TRANSLATIONS[lang];
+
+  // Accessibility & Data Saver modes persisted in localStorage
+  const [highContrast, setHighContrast] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('chashmai_a11y_contrast') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [dataSaver, setDataSaver] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('chashmai_data_saver') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  // Dynamic news state
+  const [newsList, setNewsList] = useState<NewsArticle[]>(() => loadLocalNews());
+  const [dataSource, setDataSource] = useState<'firestore' | 'supabase' | 'local'>('local');
+  const [newsCategory, setNewsCategory] = useState<'all' | NewsCategory>('all');
+  const [newsQuery, setNewsQuery] = useState('');
+
+  // Project filter & Regional Geography state
+  const [projectFilter, setProjectFilter] = useState<'all' | 'active' | 'completed'>('all');
+  const [selectedHubId, setSelectedHubId] = useState<string>(REGIONAL_HUBS[0].id);
+
+  // Modals & drawers
+  const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+  const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null);
+  const [selectedPolicy, setSelectedPolicy] = useState<PolicyDocument | null>(null);
+  const [selectedReport, setSelectedReport] = useState<AnnualReportItem | null>(null);
+  const [whistleblowingOpen, setWhistleblowingOpen] = useState(false);
+  const [partnerModalOpen, setPartnerModalOpen] = useState(false);
+  const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+
+  // FAQ state
+  const [openFaqId, setOpenFaqId] = useState<string | null>('faq-legal');
+
+  // Contact & Anonymous Feedback state
+  const [feedbackMode, setFeedbackMode] = useState<'contact' | 'volunteer' | 'anonymous_report'>(
+    'contact'
+  );
+  const [fbName, setFbName] = useState('');
+  const [fbPhone, setFbPhone] = useState('');
+  const [fbEmail, setFbEmail] = useState('');
+  const [fbTopic, setFbTopic] = useState(t.contacts.topics[0]);
+  const [fbMessage, setFbMessage] = useState('');
+  const [fbSubmitting, setFbSubmitting] = useState(false);
+  const [fbStatus, setFbStatus] = useState<string | null>(null);
+  const [fbError, setFbError] = useState<string | null>(null);
+
+  // Support ?admin=true deep link
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('admin') === 'true') {
+      setAdminOpen(true);
+    }
+  }, []);
+
+  // Keep <html lang> synced
+  useEffect(() => {
+    document.documentElement.lang = lang === 'tj' ? 'tg' : lang;
+  }, [lang]);
+
+  // Apply WCAG High Contrast & Data Saver classes on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('a11y-high-contrast', highContrast);
+    try {
+      localStorage.setItem('chashmai_a11y_contrast', highContrast ? '1' : '0');
+    } catch {
+      // Ignore storage error
+    }
+  }, [highContrast]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('data-saver', dataSaver);
+    try {
+      localStorage.setItem('chashmai_data_saver', dataSaver ? '1' : '0');
+    } catch {
+      // Ignore storage error
+    }
+  }, [dataSaver]);
+
+  // Reset topic option when language switches
+  useEffect(() => {
+    setFbTopic(t.contacts.topics[0]);
+  }, [t.contacts.topics]);
+
+  // Subscribe to Firestore / Supabase / local news
+  useEffect(() => {
+    const unsub = subscribeToNews(isAdmin, (items, source) => {
+      setNewsList(items);
+      setDataSource(source);
+    });
+    return () => unsub();
+  }, [isAdmin]);
+
+  const selectedHub = useMemo(
+    () => REGIONAL_HUBS.find((h) => h.id === selectedHubId) || REGIONAL_HUBS[0],
+    [selectedHubId]
+  );
+
+  const handleAssistantAction = (action: ChatActionLink['action']) => {
+    const scrollBehavior = dataSaver ? 'auto' : 'smooth';
+    if (action === 'open-whistleblowing') {
+      setWhistleblowingOpen(true);
+    } else if (action === 'open-partner') {
+      setPartnerModalOpen(true);
+    } else if (action === 'scroll-contacts') {
+      document.getElementById('contacts')?.scrollIntoView({ behavior: scrollBehavior });
+    } else if (action === 'scroll-projects') {
+      document.getElementById('projects')?.scrollIntoView({ behavior: scrollBehavior });
+    } else if (action === 'scroll-documents') {
+      document.getElementById('documents')?.scrollIntoView({ behavior: scrollBehavior });
+    }
+  };
+
+  const handleLocalRefresh = () => {
+    if (dataSource === 'local') {
+      setNewsList(loadLocalNews());
+    }
+  };
+
+  const filteredProjects = useMemo(() => {
+    if (projectFilter === 'all') return PROJECTS;
+    return PROJECTS.filter((p) => p.status === projectFilter);
+  }, [projectFilter]);
+
+  const filteredNews = useMemo(() => {
+    const q = newsQuery.trim().toLowerCase();
+    return newsList
+      .filter((item) => item.published !== false || isAdmin)
+      .filter((item) => (newsCategory === 'all' ? true : item.category === newsCategory))
+      .filter((item) => {
+        if (!q) return true;
+        const title =
+          lang === 'tj' ? item.titleTj : lang === 'en' ? item.titleEn : item.titleRu;
+        const excerpt =
+          lang === 'tj' ? item.excerptTj : lang === 'en' ? item.excerptEn : item.excerptRu;
+        return title.toLowerCase().includes(q) || excerpt.toLowerCase().includes(q);
+      });
+  }, [newsList, newsCategory, newsQuery, lang, isAdmin]);
+
+  const handleFeedbackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFbSubmitting(true);
+    setFbStatus(null);
+    setFbError(null);
+
+    try {
+      const isAnonymous = feedbackMode === 'anonymous_report';
+      await submitFeedback({
+        type: feedbackMode,
+        name: isAnonymous ? 'Анонимно' : fbName || user?.displayName || 'Гость',
+        email: isAnonymous ? '' : fbEmail || user?.email || '',
+        phone: isAnonymous ? '' : fbPhone,
+        topic: fbTopic,
+        message: fbMessage,
+        isAnonymous,
+      });
+      setFbStatus(t.contacts.successMsg);
+      setFbMessage('');
+      if (!isAnonymous) {
+        setFbName('');
+        setFbPhone('');
+        setFbEmail('');
+      }
+    } catch (err) {
+      setFbError(err instanceof Error ? err.message : 'Unable to send message.');
+    } finally {
+      setFbSubmitting(false);
+    }
+  };
+
+  const getArticleTitle = (item: NewsArticle) =>
+    lang === 'tj' ? item.titleTj : lang === 'en' ? item.titleEn : item.titleRu;
+  const getArticleExcerpt = (item: NewsArticle) =>
+    lang === 'tj' ? item.excerptTj : lang === 'en' ? item.excerptEn : item.excerptRu;
+
+  return (
+    <div id="top" className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <Header
+        lang={lang}
+        setLang={setLang}
+        t={t}
+        highContrast={highContrast}
+        setHighContrast={setHighContrast}
+        dataSaver={dataSaver}
+        setDataSaver={setDataSaver}
+      />
+
+      <main className="flex-1">
+        {/* 1. HERO SECTION */}
+        <section className="bg-white border-b border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-12 lg:pt-16 lg:pb-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              {/* Left Editorial Column */}
+              <div className="lg:col-span-7 flex flex-col justify-between py-1">
+                <div>
+                  <p className="text-xs font-medium tracking-wide text-teal-800 mb-4">
+                    {t.hero.kicker}
+                  </p>
+                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 leading-[1.12] tracking-tight mb-5">
+                    {t.hero.title}
+                  </h1>
+                  <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mb-8">
+                    {t.hero.subtitle}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href="#projects"
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>{t.hero.primaryCta}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setPartnerModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Handshake className="w-4 h-4" />
+                    <span>{t.partnerModal.ctaBtn}</span>
+                  </button>
+                  <a
+                    href="#news"
+                    className="inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-700 hover:text-teal-900 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>{t.hero.secondaryCta}</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* Right Documentary Media Column */}
+              <div className="lg:col-span-5">
+                <div className="relative h-72 sm:h-96 lg:h-full min-h-[340px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+                  <ResilientImage
+                    src="./src/assets/images/hero_community_meeting_1795893773186.jpg"
+                    alt={t.hero.imageCaption}
+                    fallbackTitle={t.brandName}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+                  <p className="absolute bottom-4 left-5 right-5 text-xs sm:text-sm font-medium text-white leading-snug">
+                    {t.hero.imageCaption}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Full-Width 4-Column KPI Strip */}
+            <div className="mt-10 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+              {t.hero.kpis.map((kpi, idx) => (
+                <div key={idx} className="space-y-1">
+                  <div className="text-2xl sm:text-3xl font-bold text-teal-800 font-editorial tabular-nums">
+                    {kpi.value}
+                  </div>
+                  <div className="text-sm font-semibold text-slate-900">{kpi.label}</div>
+                  <div className="text-xs text-slate-500">{kpi.detail}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 2. ABOUT, DIRECTIONS, TIMELINE & TEAM */}
+        <section id="about" className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-20">
+            {/* Mission Split */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              <div className="lg:col-span-5">
+                <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white">
+                  <div className="aspect-[4/3] w-full overflow-hidden">
+                    <ResilientImage
+                      src="./src/assets/images/about_khujand_courtyard_1795893772648.jpg"
+                      alt="Худжанд · ОО Чашмаи Хаёт"
+                      fallbackTitle={t.brandName}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="px-5 py-3.5 text-xs text-slate-600 border-t border-slate-100">
+                    {t.about.regBadge}
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 space-y-5">
+                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                  {t.about.eyebrow}
+                </p>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900 leading-tight">
+                  {t.about.title}
+                </h2>
+                <p className="text-base sm:text-lg font-medium text-slate-800 leading-relaxed">
+                  {t.about.lead}
+                </p>
+                <div className="space-y-4 text-sm sm:text-base text-slate-600 leading-relaxed">
+                  {t.about.paragraphs.map((p, idx) => (
+                    <p key={idx}>{p}</p>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 6 Core Directions */}
+            <div className="space-y-8">
+              <div className="max-w-2xl">
+                <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial mb-2">
+                  {t.about.directionsTitle}
+                </h3>
+                <p className="text-sm sm:text-base text-slate-600">{t.about.directionsSubtitle}</p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {WORK_DIRECTIONS.map((dir, index) => (
+                  <div
+                    key={dir.id}
+                    className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between hover:border-teal-700/50 transition-colors"
+                  >
+                    <div>
+                      <div className="text-xs font-mono text-slate-500 mb-3 flex items-center justify-between">
+                        <span>{String(index + 1).padStart(2, '0')}.</span>
+                        <span className="tabular-nums">{dir.period}</span>
+                      </div>
+                      <h4 className="text-lg font-bold text-slate-900 mb-2.5">
+                        {dir.title[lang]}
+                      </h4>
+                      <p className="text-sm text-slate-600 leading-relaxed">
+                        {dir.description[lang]}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Institutional Timeline */}
+            <div className="space-y-8">
+              <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial">
+                {t.about.timelineTitle}
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {TIMELINE_MILESTONES.map((ms) => (
+                  <div
+                    key={ms.year}
+                    className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2"
+                  >
+                    <div className="text-sm font-bold font-mono text-teal-800 tabular-nums">
+                      {ms.year}
+                    </div>
+                    <h4 className="text-base font-bold text-slate-900">{ms.title[lang]}</h4>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      {ms.description[lang]}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Leadership & Expert Team */}
+            <div className="space-y-8">
+              <div className="max-w-2xl">
+                <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial mb-2">
+                  {t.about.teamTitle}
+                </h3>
+                <p className="text-sm sm:text-base text-slate-600">{t.about.teamSubtitle}</p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {TEAM_MEMBERS.map((member) => (
+                  <div
+                    key={member.id}
+                    className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div
+                        className={`w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 ${member.accentBg}`}
+                      >
+                        {member.initials}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-base font-bold text-slate-900 leading-snug">
+                          {member.name[lang]}
+                        </h4>
+                        <p className="text-xs font-medium text-teal-800 mt-0.5">
+                          {member.role[lang]}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      {member.bio[lang]}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. PROJECTS & PROGRAMS + ENGLISH ACCESS CALL */}
+        <section id="projects" className="py-16 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="max-w-2xl space-y-2">
+                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                  {t.projects.eyebrow}
+                </p>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                  {t.projects.title}
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600">{t.projects.subtitle}</p>
+              </div>
+
+              {/* Filter Tabs */}
+              <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/70 self-start">
+                {(
+                  [
+                    ['all', t.projects.filterAll],
+                    ['active', t.projects.filterActive],
+                    ['completed', t.projects.filterCompleted],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setProjectFilter(key)}
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      projectFilter === key
+                        ? 'bg-white text-teal-800 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Projects Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredProjects.map((project) => (
+                <div
+                  key={project.id}
+                  className="bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-teal-700/60 transition-colors"
+                >
+                  <div>
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-slate-200">
+                      <ResilientImage
+                        src={project.imageUrl || ''}
+                        alt={project.title[lang]}
+                        fallbackTitle={project.title[lang]}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="p-6 space-y-3">
+                      <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                        <span
+                          className={`font-semibold ${
+                            project.status === 'active' ? 'text-teal-800' : 'text-slate-600'
+                          }`}
+                        >
+                          {project.status === 'active'
+                            ? t.projects.statusActive
+                            : t.projects.statusCompleted}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">{project.period}</span>
+                      </div>
+                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
+                        {project.title[lang]}
+                      </h3>
+                      <p className="text-sm text-slate-600 leading-relaxed">
+                        {project.summary[lang]}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-6 pb-6 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(project)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:text-teal-950 cursor-pointer"
+                    >
+                      <span>{t.projects.detailsBtn}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Featured Announcement: English Access Scholarship 2026–2028 */}
+            <div className="bg-teal-950 text-white rounded-2xl p-6 sm:p-10 space-y-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-teal-800/80 pb-6">
+                <div>
+                  <p className="text-xs font-medium text-amber-400 mb-1.5">
+                    {t.projects.accessSubtitle}
+                  </p>
+                  <h3 className="text-2xl sm:text-3xl font-bold font-editorial">
+                    {t.projects.accessTitle}
+                  </h3>
+                </div>
+                <a
+                  href="#contacts"
+                  className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shrink-0 self-start"
+                >
+                  {t.nav.contactBtn}
+                </a>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-teal-900/60 border border-teal-800 rounded-xl p-5 space-y-2.5">
+                  <h4 className="text-base font-bold text-white">{t.projects.accessStudentRole}</h4>
+                  <p className="text-sm text-teal-100 leading-relaxed">
+                    {t.projects.accessStudentDesc}
+                  </p>
+                  <p className="text-xs text-teal-200">{t.projects.accessStudentDocs}</p>
+                  <p className="text-xs font-semibold text-amber-300 pt-1">
+                    {t.projects.accessStudentDeadline}
+                  </p>
+                </div>
+
+                <div className="bg-teal-900/60 border border-teal-800 rounded-xl p-5 space-y-2.5">
+                  <h4 className="text-base font-bold text-white">{t.projects.accessTeacherRole}</h4>
+                  <p className="text-sm text-teal-100 leading-relaxed">
+                    {t.projects.accessTeacherDesc}
+                  </p>
+                  <p className="text-xs text-teal-200">{t.projects.accessTeacherReqs}</p>
+                  <p className="text-xs font-semibold text-amber-300 pt-1">
+                    {t.projects.accessTeacherDeadline}
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-xs text-teal-200 font-mono tabular-nums">
+                {t.projects.accessHotline}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. DYNAMIC NEWSROOM */}
+        <section id="news" className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+              <div className="max-w-2xl space-y-2">
+                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                  {t.news.eyebrow}
+                </p>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                  {t.news.title}
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600">{t.news.subtitle}</p>
+              </div>
+
+              <div className="relative w-full lg:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={newsQuery}
+                  onChange={(e) => setNewsQuery(e.target.value)}
+                  placeholder={t.news.searchPlaceholder}
+                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-700"
+                />
+              </div>
+            </div>
+
+            {/* Category Filter Bar */}
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/70 rounded-xl w-fit">
+              <button
+                type="button"
+                onClick={() => setNewsCategory('all')}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  newsCategory === 'all' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                {t.news.allCategories}
+              </button>
+              {(Object.keys(t.news.categories) as NewsCategory[]).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setNewsCategory(cat)}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    newsCategory === cat ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  {t.news.categories[cat]}
+                </button>
+              ))}
+            </div>
+
+            {filteredNews.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm text-slate-500">
+                {t.news.emptyState}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {filteredNews.map((item) => (
+                  <article
+                    key={item.id}
+                    className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-teal-700/60 transition-colors"
+                  >
+                    <div>
+                      <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                        <ResilientImage
+                          src={item.imageUrl}
+                          alt={getArticleTitle(item)}
+                          fallbackTitle={getArticleTitle(item)}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="p-6 space-y-3">
+                        <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-teal-800">
+                            {t.news.categories[item.category]}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">{item.date}</span>
+                        </div>
+                        <h3 className="text-xl font-bold text-slate-900 font-editorial leading-snug">
+                          {getArticleTitle(item)}
+                        </h3>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                          {getArticleExcerpt(item)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="px-6 pb-6 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedArticle(item)}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-900 cursor-pointer"
+                      >
+                        <span>{t.news.readMore}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 5. COMPLIANCE, FINANCIAL TRANSPARENCY (2023–2026) & PUBLICATIONS */}
+        <section id="documents" className="py-16 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-20">
+            {/* Financial Transparency & Annual Reports Block */}
+            <div className="space-y-10">
+              <div className="max-w-3xl space-y-2">
+                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                  {t.transparency.eyebrow}
+                </p>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                  {t.transparency.title}
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600">{t.transparency.subtitle}</p>
+              </div>
+
+              {/* 85 / 10 / 5 Visual Allocation Bar + Breakdown */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <PieChart className="w-5 h-5 text-teal-800 shrink-0" />
+                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 font-editorial">
+                      {t.transparency.allocationTitle}
+                    </h3>
+                  </div>
+                  <span className="text-xs font-mono text-slate-500 tabular-nums">
+                    85% · 10% · 5%
+                  </span>
+                </div>
+
+                {/* Stacked Proportional Bar */}
+                <div
+                  className="h-5 w-full rounded-xl overflow-hidden flex bg-slate-200"
+                  role="img"
+                  aria-label="85% direct programs, 10% community development, 5% administration"
+                >
+                  {BUDGET_ALLOCATION.map((seg) => (
+                    <div
+                      key={seg.id}
+                      style={{ width: `${seg.percent}%` }}
+                      className={`${seg.barClass} h-full transition-all`}
+                      title={`${seg.percent}% — ${seg.label[lang]}`}
+                    />
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+                  {BUDGET_ALLOCATION.map((seg) => (
+                    <div
+                      key={seg.id}
+                      className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                          <span className={`w-2.5 h-2.5 rounded-full ${seg.dotClass}`} />
+                          <span>{seg.label[lang]}</span>
+                        </span>
+                        <span className="text-xl font-bold font-editorial text-teal-800 tabular-nums">
+                          {seg.percent}%
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {seg.description[lang]}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs text-slate-500">{t.transparency.allocationNote}</p>
+              </div>
+
+              {/* Annual Reports 2023–2026 Download & Inspect Grid */}
+              <div className="space-y-5">
+                <div>
+                  <h3 className="text-2xl font-bold text-slate-900 font-editorial mb-1">
+                    {t.transparency.reportsTitle}
+                  </h3>
+                  <p className="text-sm text-slate-600">{t.transparency.reportsSubtitle}</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {ANNUAL_REPORTS.map((rep) => (
+                    <div
+                      key={rep.year}
+                      className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4 hover:border-teal-700/60 transition-colors"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between text-xs font-mono text-slate-500">
+                          <span className="text-base font-bold text-teal-800 tabular-nums">
+                            {rep.year}
+                          </span>
+                          <span>{rep.code}</span>
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                          {rep.title[lang]}
+                        </h4>
+                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                          {rep.summary[lang]}
+                        </p>
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                          <span>{t.transparency.beneficiariesLabel}:</span>
+                          <span className="font-bold text-slate-900 tabular-nums">
+                            {rep.beneficiaries}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedReport(rep)}
+                          className="w-full py-2 px-3 text-xs font-semibold text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors cursor-pointer"
+                        >
+                          {t.transparency.viewReportBtn}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadAnnualReportSummary(rep, lang)}
+                          className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-medium text-slate-700 hover:text-slate-950 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>{t.transparency.downloadReportBtn}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Institutional Policies (PSEA, GEP, Charter, Summary) */}
+            <div className="space-y-8 pt-6 border-t border-slate-200">
+              <div className="max-w-2xl space-y-2">
+                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                  {t.documents.eyebrow}
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial">
+                  {t.documents.title}
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600">{t.documents.subtitle}</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {POLICY_DOCUMENTS.map((docItem) => (
+                  <div
+                    key={docItem.id}
+                    className="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col justify-between space-y-5 hover:border-teal-700/60 transition-colors"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between text-xs font-mono text-slate-500">
+                        <span>{docItem.code}</span>
+                        <FileText className="w-4 h-4 text-teal-700" />
+                      </div>
+                      <h3 className="text-base font-bold text-slate-900 leading-snug">
+                        {docItem.title[lang]}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {docItem.summary[lang]}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPolicy(docItem)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:text-teal-950 cursor-pointer"
+                    >
+                      <span>{t.documents.viewDoc}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Publications Archive */}
+            <div className="space-y-6 pt-6 border-t border-slate-200">
+              <div>
+                <h3 className="text-2xl font-bold text-slate-900 font-editorial mb-1.5">
+                  {t.documents.publicationsTitle}
+                </h3>
+                <p className="text-sm text-slate-600">{t.documents.publicationsSubtitle}</p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {PUBLICATIONS.map((pub) => (
+                  <div
+                    key={pub.id}
+                    className="border border-slate-200 rounded-xl p-5 bg-white space-y-2"
+                  >
+                    <div className="text-xs text-slate-500 flex items-center gap-2">
+                      <span className="font-mono font-semibold text-teal-800 tabular-nums">
+                        {pub.year}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{pub.city[lang]}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{pub.type[lang]}</span>
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                      {pub.title[lang]}
+                    </h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {pub.description[lang]}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. GEOGRAPHIC REACH: INTERACTIVE SUGHD & TAJIKISTAN MAP + REGIONAL DESKS */}
+        <section className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-xs font-semibold tracking-wider text-teal-800">
+                {t.geography.eyebrow}
+              </p>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                {t.geography.title}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600">{t.geography.subtitle}</p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Interactive Schematic Map */}
+              <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                <div className="text-sm font-bold text-slate-900">{t.geography.mapTitle}</div>
+
+                <div className="relative aspect-[5/4] w-full rounded-xl bg-slate-50 border border-slate-200/80 overflow-hidden">
+                  <svg
+                    viewBox="0 0 100 100"
+                    className="w-full h-full"
+                    role="img"
+                    aria-label={t.geography.mapTitle}
+                  >
+                    {/* Subtle stylized regional silhouettes (Sughd North + Central/Khatlon South) */}
+                    <path
+                      d="M12,48 L22,36 L34,30 L42,14 L58,10 L72,24 L67,34 L54,48 L28,53 Z"
+                      fill="#e2f2f0"
+                      stroke="#0f766e"
+                      strokeWidth="0.8"
+                    />
+                    <path
+                      d="M22,56 L58,52 L82,58 L86,82 L58,88 L26,86 Z"
+                      fill="#f1f5f9"
+                      stroke="#94a3b8"
+                      strokeWidth="0.6"
+                      strokeDasharray="1.5 1.5"
+                    />
+                    <text x="16" y="21" fontSize="3.4" fill="#0f766e" fontWeight="700">
+                      SUGHD · СОГД
+                    </text>
+                    <text x="58" y="68" fontSize="3.2" fill="#475569" fontWeight="600">
+                      KHATLON · ХАТЛОН
+                    </text>
+
+                    {/* Regional Hub Interactive Pins */}
+                    {REGIONAL_HUBS.map((hub) => {
+                      const isSelected = hub.id === selectedHub.id;
+                      const pinColor = hub.isHeadquarters
+                        ? '#d97706'
+                        : hub.region === 'khatlon'
+                          ? '#0284c7'
+                          : '#0f766e';
+                      return (
+                        <g
+                          key={hub.id}
+                          className="cursor-pointer"
+                          onClick={() => setSelectedHubId(hub.id)}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={hub.name[lang]}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedHubId(hub.id);
+                            }
+                          }}
+                        >
+                          {isSelected && (
+                            <circle
+                              cx={hub.mapX}
+                              cy={hub.mapY}
+                              r="5.2"
+                              fill={pinColor}
+                              fillOpacity="0.22"
+                            />
+                          )}
+                          <circle
+                            cx={hub.mapX}
+                            cy={hub.mapY}
+                            r={hub.isHeadquarters ? 3 : 2.3}
+                            fill={pinColor}
+                            stroke="#ffffff"
+                            strokeWidth="0.8"
+                          />
+                          {(hub.isHeadquarters || isSelected || hub.region === 'khatlon') && (
+                            <text
+                              x={hub.mapX + 3.6}
+                              y={hub.mapY + 1.1}
+                              fontSize="3"
+                              fill="#0f172a"
+                              fontWeight={isSelected ? '700' : '600'}
+                            >
+                              {hub.name[lang].split(' (')[0]}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+
+                {/* Map Legend */}
+                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
+                    <span>{t.geography.mapLegendHq}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-teal-700" />
+                    <span>{t.geography.mapLegendSughd}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-sky-600" />
+                    <span>{t.geography.mapLegendKhatlon}</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Selected Hub Details + District Selector Grid */}
+              <div className="lg:col-span-6 space-y-5">
+                <div className="bg-white border border-teal-700/30 rounded-2xl p-6 space-y-3 shadow-xs">
+                  <div className="text-xs font-semibold text-teal-800">
+                    {t.geography.selectedHubLabel} · {selectedHub.role[lang]}
+                  </div>
+                  <h3 className="text-xl font-bold text-slate-900 font-editorial">
+                    {selectedHub.name[lang]}
+                  </h3>
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    {selectedHub.focus[lang]}
+                  </p>
+                  <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+                    <span>{selectedHub.addressOrDesk[lang]}</span>
+                    <a
+                      href={`tel:${selectedHub.hotline.replace(/\s+/g, '')}`}
+                      className="font-mono font-bold text-teal-800 hover:underline tabular-nums shrink-0"
+                    >
+                      {t.geography.hotlineLabel} {selectedHub.hotline}
+                    </a>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="text-xs font-semibold text-slate-500">
+                    {t.geography.allDistrictsTitle}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {REGIONAL_HUBS.map((hub) => {
+                      const active = hub.id === selectedHub.id;
+                      return (
+                        <button
+                          key={hub.id}
+                          type="button"
+                          onClick={() => setSelectedHubId(hub.id)}
+                          className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-teal-900 text-white border-teal-900'
+                              : 'bg-white text-slate-800 border-slate-200 hover:border-teal-700/60'
+                          }`}
+                        >
+                          <div className="text-xs font-bold leading-snug">{hub.name[lang]}</div>
+                          <div
+                            className={`text-[11px] font-mono tabular-nums mt-1 ${
+                              active ? 'text-teal-200' : 'text-slate-500'
+                            }`}
+                          >
+                            {hub.hotline}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. PARTNERS & STATE COOPERATION */}
+        <section className="py-16 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-14">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="max-w-2xl space-y-2">
+                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                  {t.partners.eyebrow}
+                </p>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                  {t.partners.title}
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600">{t.partners.subtitle}</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPartnerModalOpen(true)}
+                className="inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl transition-colors whitespace-nowrap shrink-0 self-start cursor-pointer"
+              >
+                <Handshake className="w-4 h-4" />
+                <span>{t.partnerModal.ctaBtn}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+              {PARTNERS_LIST.map((partner) => (
+                <div
+                  key={partner}
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-4 flex items-center justify-center text-center text-xs sm:text-sm font-semibold text-slate-800"
+                >
+                  {partner}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
+                <h3 className="text-xl font-bold text-slate-900 font-editorial">
+                  {t.partners.networksTitle}
+                </h3>
+                <ul className="space-y-3 text-sm text-slate-700 list-disc pl-5">
+                  {NETWORKS_LIST[lang].map((net, i) => (
+                    <li key={i} className="leading-relaxed">
+                      {net}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
+                <div className="text-xs font-semibold text-teal-800">
+                  {t.partners.statePlanBadge}
+                </div>
+                <h3 className="text-xl font-bold text-slate-900 font-editorial">
+                  {t.partners.stateTitle}
+                </h3>
+                <p className="text-sm text-slate-600">{t.partners.stateSubtitle}</p>
+                <ol className="space-y-2 text-xs sm:text-sm text-slate-700 list-decimal pl-5">
+                  {SIX_PARTY_SIGNATORIES[lang].map((party, i) => (
+                    <li key={i} className="leading-relaxed">
+                      {party}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. DEDICATED CONFIDENTIAL FEEDBACK & WHISTLEBLOWING MECHANISM (PSEA / CRM) */}
+        <section className="py-14 lg:py-20 bg-teal-950 text-white border-b border-teal-900">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <p className="text-xs font-semibold tracking-wider text-amber-400">
+                {t.whistleblowing.eyebrow}
+              </p>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold font-editorial leading-tight">
+                {t.whistleblowing.title}
+              </h2>
+              <p className="text-sm sm:text-base text-teal-100 leading-relaxed max-w-2xl">
+                {t.whistleblowing.subtitle}
+              </p>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setWhistleblowingOpen(true)}
+                  className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors cursor-pointer"
+                >
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  <span>{t.whistleblowing.ctaButton}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 bg-teal-900/60 border border-teal-800 rounded-2xl p-6 space-y-3.5">
+              <div className="flex items-start gap-3 text-sm text-teal-50">
+                <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <span>{t.whistleblowing.guarantee1}</span>
+              </div>
+              <div className="flex items-start gap-3 text-sm text-teal-50">
+                <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <span>{t.whistleblowing.guarantee2}</span>
+              </div>
+              <div className="flex items-start gap-3 text-sm text-teal-50">
+                <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <span>{t.whistleblowing.guarantee3}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. FAQ & URGENT ASSISTANCE */}
+        <section className="py-16 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <div className="lg:col-span-5 space-y-5">
+              <p className="text-xs font-semibold tracking-wider text-teal-800">{t.faq.eyebrow}</p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">{t.faq.title}</h2>
+
+              <div className="bg-teal-900 text-white rounded-2xl p-6 space-y-4">
+                <h3 className="text-lg font-bold font-editorial">{t.faq.urgentTitle}</h3>
+                <p className="text-sm text-teal-100 leading-relaxed">{t.faq.urgentDesc}</p>
+                <div className="space-y-1.5 font-mono text-sm tabular-nums">
+                  <div>
+                    <a href="tel:+992928253266" className="hover:underline">
+                      +992 92 825 32 66
+                    </a>
+                  </div>
+                  <div>
+                    <a href="tel:+992921179991" className="hover:underline">
+                      +992 92 117 99 91
+                    </a>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors cursor-pointer"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>{t.assistant.buttonLabel}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 divide-y divide-slate-200 border-y border-slate-200">
+              {FAQ_ITEMS.map((item) => {
+                const isOpen = openFaqId === item.id;
+                return (
+                  <div key={item.id} className="py-4">
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                      className="w-full flex items-center justify-between gap-4 text-left py-1 cursor-pointer"
+                      aria-expanded={isOpen}
+                    >
+                      <span className="text-sm sm:text-base font-semibold text-slate-900">
+                        {item.question[lang]}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
+                        {item.answer[lang]}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* 8. CONTACTS & FEEDBACK / ANONYMOUS PSEA REPORTING */}
+        <section id="contacts" className="py-16 lg:py-24 bg-slate-50">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10">
+            {/* Contact Info Column */}
+            <div className="lg:col-span-5 space-y-6">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                  {t.contacts.eyebrow}
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
+                  {t.contacts.title}
+                </h2>
+                <p className="text-sm text-slate-600 leading-relaxed">{t.contacts.subtitle}</p>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5 text-sm">
+                <div className="flex items-start gap-3">
+                  <MapPin className="w-4 h-4 text-teal-700 mt-1 shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold text-slate-500 mb-0.5">
+                      {t.contacts.addressLabel}
+                    </div>
+                    <div className="text-slate-900 font-medium">{t.contacts.addressValue}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <Phone className="w-4 h-4 text-teal-700 mt-1 shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold text-slate-500 mb-0.5">
+                      {t.contacts.phoneLabel}
+                    </div>
+                    <div className="space-y-1 font-mono text-slate-900 tabular-nums">
+                      <div>+992 92 825 32 66</div>
+                      <div>+992 92 117 99 91</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <Mail className="w-4 h-4 text-teal-700 mt-1 shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold text-slate-500 mb-0.5">
+                      {t.contacts.emailLabel}
+                    </div>
+                    <div className="space-y-1 text-slate-900 break-all">
+                      <div>ngo.chashmaihayot.tj@gmail.com</div>
+                      <div>rboboeva@gmail.com</div>
+                      <div>marhabohon72@mail.ru</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-slate-100 text-xs text-slate-600 space-y-1">
+                  <div className="font-semibold text-slate-900">{t.contacts.hoursLabel}</div>
+                  <div>{t.contacts.hoursValue}</div>
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-2">
+                <h3 className="text-sm font-bold text-slate-900">{t.contacts.statusTitle}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">{t.contacts.statusText}</p>
+              </div>
+            </div>
+
+            {/* Interactive Feedback / Anonymous Form */}
+            <div className="lg:col-span-7">
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900 font-editorial">
+                      {t.contacts.formTitle}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">{t.contacts.formSubtitle}</p>
+                  </div>
+
+                  {/* Firebase Google Sign-In Status */}
+                  {user ? (
+                    <div className="flex items-center gap-2 text-xs text-slate-600">
+                      <UserCheck className="w-4 h-4 text-teal-700" />
+                      <span className="truncate max-w-[160px]">{user.email}</span>
+                      <button
+                        type="button"
+                        onClick={() => void signOutUser()}
+                        className="underline text-slate-500 hover:text-slate-900 cursor-pointer"
+                      >
+                        {t.admin.googleSignOut}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void signInWithGoogle()}
+                      className="text-xs font-semibold text-teal-800 hover:text-teal-950 underline text-left cursor-pointer"
+                    >
+                      {t.contacts.signInPrompt}
+                    </button>
+                  )}
+                </div>
+
+                {/* Mode Switcher */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                  {(
+                    [
+                      ['contact', t.contacts.modeContact],
+                      ['volunteer', t.contacts.modeVolunteer],
+                      ['anonymous_report', t.contacts.modeAnonymous],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setFeedbackMode(mode)}
+                      className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                        feedbackMode === mode
+                          ? mode === 'anonymous_report'
+                            ? 'bg-teal-800 text-white shadow-xs'
+                            : 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {feedbackMode === 'anonymous_report' && (
+                  <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex items-start gap-3">
+                    <ShieldCheck className="w-4 h-4 text-teal-800 mt-0.5 shrink-0" />
+                    <p className="leading-relaxed">{t.contacts.anonymousNote}</p>
+                  </div>
+                )}
+
+                <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+                  {feedbackMode !== 'anonymous_report' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {t.contacts.nameLabel} *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={fbName}
+                          onChange={(e) => setFbName(e.target.value)}
+                          maxLength={120}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {t.contacts.phoneInputLabel}
+                        </label>
+                        <input
+                          type="tel"
+                          value={fbPhone}
+                          onChange={(e) => setFbPhone(e.target.value)}
+                          placeholder="+992..."
+                          maxLength={40}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {t.contacts.emailInputLabel}
+                        </label>
+                        <input
+                          type="email"
+                          value={fbEmail}
+                          onChange={(e) => setFbEmail(e.target.value)}
+                          placeholder="example@mail.com"
+                          maxLength={160}
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {t.contacts.topicLabel}
+                    </label>
+                    <select
+                      value={fbTopic}
+                      onChange={(e) => setFbTopic(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-teal-700"
+                    >
+                      {t.contacts.topics.map((topic) => (
+                        <option key={topic} value={topic}>
+                          {topic}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {t.contacts.messageLabel} *
+                    </label>
+                    <textarea
+                      rows={4}
+                      required
+                      minLength={5}
+                      maxLength={4000}
+                      value={fbMessage}
+                      onChange={(e) => setFbMessage(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+
+                  {fbStatus && (
+                    <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900">
+                      {fbStatus}
+                    </div>
+                  )}
+                  {fbError && (
+                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-900">
+                      {fbError}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+                    <p className="text-xs text-slate-500">{t.contacts.consentNote}</p>
+                    <button
+                      type="submit"
+                      disabled={fbSubmitting}
+                      className="px-6 py-3 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {fbSubmitting ? t.contacts.submittingBtn : t.contacts.submitBtn}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* 9. FOOTER */}
+      <footer className="bg-slate-900 text-slate-300 py-14 border-t border-slate-800">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            <div className="space-y-3">
+              <div className="text-lg font-bold text-white font-editorial">{t.brandName}</div>
+              <p className="text-xs leading-relaxed text-slate-400">{t.footer.tagline}</p>
+              <p className="text-xs font-mono text-slate-400">Рег. № 004-2075 «А»</p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-white">{t.footer.navTitle}</div>
+              <ul className="space-y-2 text-xs">
+                <li>
+                  <a href="#about" className="hover:text-white transition-colors">
+                    {t.nav.about}
+                  </a>
+                </li>
+                <li>
+                  <a href="#projects" className="hover:text-white transition-colors">
+                    {t.nav.projects}
+                  </a>
+                </li>
+                <li>
+                  <a href="#news" className="hover:text-white transition-colors">
+                    {t.nav.news}
+                  </a>
+                </li>
+                <li>
+                  <a href="#documents" className="hover:text-white transition-colors">
+                    {t.nav.documents}
+                  </a>
+                </li>
+                <li>
+                  <a href="#contacts" className="hover:text-white transition-colors">
+                    {t.nav.contacts}
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-white">{t.footer.directionsTitle}</div>
+              <ul className="space-y-2 text-xs text-slate-400">
+                {WORK_DIRECTIONS.slice(0, 5).map((dir) => (
+                  <li key={dir.id}>{dir.title[lang]}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-white">{t.footer.legalTitle}</div>
+              <ul className="space-y-2 text-xs">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalModal('privacy')}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    {t.footer.privacy}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalModal('terms')}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    {t.footer.terms}
+                  </button>
+                </li>
+                <li className="pt-2 font-mono text-slate-400 tabular-nums">+992 92 825 32 66</li>
+                <li className="text-slate-400">ngo.chashmaihayot.tj@gmail.com</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="pt-6 border-t border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <span>{t.footer.copyright}</span>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-slate-500">{t.a11y.footerLabel}</span>
+              <button
+                type="button"
+                onClick={() => setHighContrast((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
+                  highContrast
+                    ? 'bg-teal-700 text-white border-teal-600'
+                    : 'border-slate-700 text-slate-300 hover:text-white'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>{t.a11y.highContrastLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDataSaver((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
+                  dataSaver
+                    ? 'bg-teal-700 text-white border-teal-600'
+                    : 'border-slate-700 text-slate-300 hover:text-white'
+                }`}
+              >
+                <WifiOff className="w-3.5 h-3.5" />
+                <span>{t.a11y.dataSaverLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdminOpen(true)}
+                className="text-xs text-slate-300 hover:text-white underline underline-offset-4 transition-colors cursor-pointer ml-2"
+              >
+                {t.footer.editorBtn}
+              </button>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {/* Modals & Drawers */}
+      <ProjectDetailModal
+        project={selectedProject}
+        lang={lang}
+        t={t}
+        onClose={() => setSelectedProject(null)}
+      />
+      <NewsArticleModal
+        article={selectedArticle}
+        lang={lang}
+        t={t}
+        onClose={() => setSelectedArticle(null)}
+      />
+      <PolicyDocumentModal
+        docItem={selectedPolicy}
+        lang={lang}
+        t={t}
+        onClose={() => setSelectedPolicy(null)}
+      />
+      <AnnualReportModal
+        report={selectedReport}
+        lang={lang}
+        t={t}
+        onClose={() => setSelectedReport(null)}
+      />
+      <ConfidentialReportModal
+        open={whistleblowingOpen}
+        t={t}
+        onClose={() => setWhistleblowingOpen(false)}
+      />
+      <PartnerSupportModal
+        open={partnerModalOpen}
+        t={t}
+        onClose={() => setPartnerModalOpen(false)}
+      />
+      <LegalNoticeModal kind={legalModal} lang={lang} onClose={() => setLegalModal(null)} />
+
+      <AdminPanel
+        open={adminOpen}
+        onClose={() => setAdminOpen(false)}
+        lang={lang}
+        t={t}
+        newsList={newsList}
+        dataSource={dataSource}
+        onLocalRefresh={handleLocalRefresh}
+      />
+
+      <ChatAssistant
+        lang={lang}
+        t={t}
+        open={chatOpen}
+        setOpen={setChatOpen}
+        onActionLink={handleAssistantAction}
+      />
+    </div>
+  );
+}

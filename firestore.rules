@@ -1,0 +1,233 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'abdulloevhasan965@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Entity Validators
+    function isValidNewsArticle(data) {
+      return data.keys().hasAll([
+          'id', 'titleRu', 'titleTj', 'titleEn',
+          'excerptRu', 'excerptTj', 'excerptEn',
+          'contentRu', 'contentTj', 'contentEn',
+          'category', 'date', 'imageUrl', 'authorUid',
+          'authorName', 'published', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'titleRu', 'titleTj', 'titleEn',
+          'excerptRu', 'excerptTj', 'excerptEn',
+          'contentRu', 'contentTj', 'contentEn',
+          'category', 'date', 'imageUrl', 'authorUid',
+          'authorName', 'published', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.titleRu is string && data.titleRu.size() >= 3 && data.titleRu.size() <= 200 &&
+        data.titleTj is string && data.titleTj.size() >= 3 && data.titleTj.size() <= 200 &&
+        data.titleEn is string && data.titleEn.size() >= 3 && data.titleEn.size() <= 200 &&
+        data.excerptRu is string && data.excerptRu.size() >= 5 && data.excerptRu.size() <= 600 &&
+        data.excerptTj is string && data.excerptTj.size() >= 5 && data.excerptTj.size() <= 600 &&
+        data.excerptEn is string && data.excerptEn.size() >= 5 && data.excerptEn.size() <= 600 &&
+        data.contentRu is string && data.contentRu.size() >= 10 && data.contentRu.size() <= 12000 &&
+        data.contentTj is string && data.contentTj.size() >= 10 && data.contentTj.size() <= 12000 &&
+        data.contentEn is string && data.contentEn.size() >= 10 && data.contentEn.size() <= 12000 &&
+        data.category is string && data.category.size() <= 32 &&
+        data.category in ['projects', 'women_rights', 'migration', 'education', 'events'] &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.imageUrl is string && data.imageUrl.size() <= 350000 &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+        data.published is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFeedbackSubmission(data) {
+      return data.keys().hasAll([
+          'id', 'type', 'name', 'email', 'phone',
+          'topic', 'message', 'isAnonymous', 'status',
+          'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'type', 'name', 'email', 'phone',
+          'topic', 'message', 'isAnonymous', 'status',
+          'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.type is string && data.type.size() <= 32 &&
+        data.type in ['contact', 'volunteer', 'anonymous_report', 'partner_inquiry'] &&
+        data.name is string && data.name.size() <= 120 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.topic is string && data.topic.size() <= 120 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 4000 &&
+        data.isAnonymous is bool &&
+        data.status is string && data.status.size() <= 24 &&
+        data.status in ['new', 'reviewed', 'resolved'] &&
+        isValidId(data.authorUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() <= 160 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.role is string && data.role.size() <= 24 &&
+        data.role in ['supporter', 'volunteer', 'editor'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'name', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    // Connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Publicly readable news, admin-managed writes
+    match /news/{newsId} {
+      allow get: if isValidId(newsId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(newsId) &&
+        isValidNewsArticle(incoming()) &&
+        incoming().id == newsId &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(newsId) &&
+        isValidNewsArticle(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleRu', 'titleTj', 'titleEn',
+          'excerptRu', 'excerptTj', 'excerptEn',
+          'contentRu', 'contentTj', 'contentEn',
+          'category', 'date', 'imageUrl', 'published', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(newsId);
+    }
+
+    // Closed collection for feedback, PSEA whistleblowing & partner inquiries
+    // Public/anonymous create is strictly schema-validated; reads/updates are locked to Admins (or verified author)
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (
+        isAdmin() || (isVerifiedUser() && existing().authorUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
+      allow create: if isValidId(feedbackId) &&
+        isValidFeedbackSubmission(incoming()) &&
+        incoming().id == feedbackId &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isVerifiedUser() && incoming().authorUid == request.auth.uid) ||
+          (incoming().authorUid == 'anonymous')
+        );
+      allow update: if isAdmin() &&
+        isValidId(feedbackId) &&
+        isValidFeedbackSubmission(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // User profiles (PII isolated to owner & admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'supporter' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isOwner(userId) && isVerifiedUser() && incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Admin allowlist
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(uid) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time;
+      allow update: if isBootstrappedAdmin() &&
+        isValidId(uid) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name']);
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+  }
+}
