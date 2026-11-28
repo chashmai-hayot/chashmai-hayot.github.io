@@ -13,7 +13,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { APP_CONFIG } from '../config';
-import { INITIAL_PARTNERS, INITIAL_SEED_NEWS } from '../data/ngoData';
+import { INITIAL_PARTNERS, INITIAL_SEED_NEWS, INITIAL_TEAM_MEMBERS } from '../data/ngoData';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import type {
   FeedbackSubmission,
@@ -21,11 +21,14 @@ import type {
   NewsCategory,
   PartnerEmblemKey,
   PartnerItem,
+  TeamDepartment,
+  TeamMemberItem,
 } from '../types';
 
 const LOCAL_NEWS_KEY = 'chashmai_hayot_news_v1';
 const LOCAL_FEEDBACK_KEY = 'chashmai_hayot_feedback_v1';
 const LOCAL_PARTNERS_KEY = 'chashmai_hayot_partners_v1';
+const LOCAL_TEAM_KEY = 'chashmai_hayot_team_v1';
 
 const VALID_CATEGORIES: NewsCategory[] = ['projects', 'women_rights', 'migration', 'education', 'events'];
 const VALID_PARTNER_CATEGORIES: PartnerItem['category'][] = [
@@ -779,6 +782,243 @@ export async function deletePartnerItem(
     try {
       await ensureStarterPartnersSeededInFirestore(currentLocal);
       await deleteDoc(doc(db, 'partners', safeId));
+      return 'firestore';
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  }
+
+  return 'local';
+}
+
+const VALID_TEAM_DEPARTMENTS: TeamDepartment[] = [
+  'leadership',
+  'legal',
+  'projects',
+  'finance',
+  'it',
+  'programs',
+  'volunteers',
+];
+
+export function computeInitialsFromName(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+  if (words.length === 0) return 'ЧҲ';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0] || ''}${words[1][0] || ''}`.toUpperCase().slice(0, 6);
+}
+
+export function processTeamPhotoFile(file: File): Promise<string> {
+  return compressImageFile(file, 560, 0.8);
+}
+
+export function loadLocalTeamMembers(): TeamMemberItem[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_TEAM_KEY);
+    if (!raw) {
+      localStorage.setItem(LOCAL_TEAM_KEY, JSON.stringify(INITIAL_TEAM_MEMBERS));
+      return INITIAL_TEAM_MEMBERS;
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return (parsed as TeamMemberItem[]).sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+    }
+  } catch {
+    // Fallback to initial team list
+  }
+  return INITIAL_TEAM_MEMBERS;
+}
+
+export function saveLocalTeamMembers(items: TeamMemberItem[]): void {
+  try {
+    const sorted = [...items].sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+    localStorage.setItem(LOCAL_TEAM_KEY, JSON.stringify(sorted));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function normalizeTeamMemberForBlueprint(
+  input: Partial<TeamMemberItem> & { id?: string },
+  fallbackSortOrder: number
+): Omit<TeamMemberItem, 'createdAt' | 'updatedAt'> {
+  const safeId = sanitizeId(input.id || `team-${Date.now()}`);
+  const nameRu = (input.nameRu || input.nameTj || input.nameEn || 'Сотрудник организации')
+    .trim()
+    .slice(0, 160);
+  const nameTj = (input.nameTj || nameRu).trim().slice(0, 160);
+  const nameEn = (input.nameEn || nameRu).trim().slice(0, 160);
+
+  const roleRu = (input.roleRu || input.roleTj || input.roleEn || 'Специалист').trim().slice(0, 160);
+  const roleTj = (input.roleTj || roleRu).trim().slice(0, 160);
+  const roleEn = (input.roleEn || roleRu).trim().slice(0, 160);
+
+  const department: TeamDepartment = VALID_TEAM_DEPARTMENTS.includes(
+    input.department as TeamDepartment
+  )
+    ? (input.department as TeamDepartment)
+    : 'programs';
+
+  const bioRuRaw = (input.bioRu || input.bioTj || input.bioEn || roleRu).trim();
+  const bioRu = (bioRuRaw.length >= 10 ? bioRuRaw : `${bioRuRaw} · ОО «Чашмаи Ҳаёт»`).slice(0, 3000);
+  const bioTjRaw = (input.bioTj || bioRu).trim();
+  const bioTj = (bioTjRaw.length >= 10 ? bioTjRaw : `${bioTjRaw} · ТҶ «Чашмаи Ҳаёт»`).slice(0, 3000);
+  const bioEnRaw = (input.bioEn || bioRu).trim();
+  const bioEn = (bioEnRaw.length >= 10 ? bioEnRaw : `${bioEnRaw} · PO Chashmai Hayot`).slice(0, 3000);
+
+  const quoteRu = (input.quoteRu || '').trim().slice(0, 600);
+  const quoteTj = (input.quoteTj || quoteRu).trim().slice(0, 600);
+  const quoteEn = (input.quoteEn || quoteRu).trim().slice(0, 600);
+
+  const contactEmail = (input.contactEmail || '').trim().slice(0, 160);
+  const contactPhone = (input.contactPhone || '').trim().slice(0, 40);
+  const photoUrl = (input.photoUrl || '').trim().slice(0, 350000);
+  const initials = (input.initials || computeInitialsFromName(nameRu))
+    .trim()
+    .toUpperCase()
+    .slice(0, 6);
+  const sortOrder =
+    typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder)
+      ? Math.max(1, Math.min(999, Math.round(input.sortOrder)))
+      : fallbackSortOrder;
+
+  return {
+    id: safeId,
+    nameRu: nameRu.length >= 2 ? nameRu : `${nameRu} ..`,
+    nameTj: nameTj.length >= 2 ? nameTj : `${nameTj} ..`,
+    nameEn: nameEn.length >= 2 ? nameEn : `${nameEn} ..`,
+    roleRu: roleRu.length >= 2 ? roleRu : `${roleRu} ..`,
+    roleTj: roleTj.length >= 2 ? roleTj : `${roleTj} ..`,
+    roleEn: roleEn.length >= 2 ? roleEn : `${roleEn} ..`,
+    department,
+    bioRu,
+    bioTj,
+    bioEn,
+    quoteRu,
+    quoteTj,
+    quoteEn,
+    contactEmail,
+    contactPhone,
+    photoUrl,
+    initials: initials || 'ЧҲ',
+    sortOrder,
+  };
+}
+
+export function subscribeToTeamMembers(
+  onData: (members: TeamMemberItem[], source: 'firestore' | 'local') => void
+): () => void {
+  const teamRef = collection(db, 'team');
+  const q = query(teamRef, orderBy('sortOrder', 'asc'));
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      if (snapshot.empty) {
+        onData(loadLocalTeamMembers(), 'local');
+        return;
+      }
+      const list = snapshot.docs.map((docSnap) => docSnap.data() as TeamMemberItem);
+      saveLocalTeamMembers(list);
+      onData(list, 'firestore');
+    },
+    (error) => {
+      console.warn('Firestore team listener fallback to local cache:', error.message);
+      onData(loadLocalTeamMembers(), 'local');
+    }
+  );
+}
+
+async function ensureStarterTeamSeededInFirestore(baseList: TeamMemberItem[]): Promise<void> {
+  const existingSnap = await getDocs(collection(db, 'team'));
+  if (!existingSnap.empty) return;
+
+  for (let i = 0; i < baseList.length; i += 1) {
+    const normalized = normalizeTeamMemberForBlueprint(baseList[i], i + 1);
+    await setDoc(doc(db, 'team', normalized.id), {
+      ...normalized,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+}
+
+export async function saveTeamMemberItem(
+  memberInput: Partial<TeamMemberItem> & { id?: string },
+  isCloudEditor: boolean
+): Promise<{ savedTo: 'firestore' | 'local'; member: TeamMemberItem }> {
+  const currentLocal = loadLocalTeamMembers();
+  const normalized = normalizeTeamMemberForBlueprint(memberInput, currentLocal.length + 1);
+
+  const existsLocally = currentLocal.some((item) => item.id === normalized.id);
+  const updatedLocal = (
+    existsLocally
+      ? currentLocal.map((item) => (item.id === normalized.id ? normalized : item))
+      : [...currentLocal, normalized]
+  ).sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+  saveLocalTeamMembers(updatedLocal);
+
+  if (isCloudEditor && auth.currentUser) {
+    const docPath = `team/${normalized.id}`;
+    try {
+      await ensureStarterTeamSeededInFirestore(currentLocal);
+      const docRef = doc(db, 'team', normalized.id);
+      const existingDoc = await getDoc(docRef);
+      if (existingDoc.exists()) {
+        await updateDoc(docRef, {
+          nameRu: normalized.nameRu,
+          nameTj: normalized.nameTj,
+          nameEn: normalized.nameEn,
+          roleRu: normalized.roleRu,
+          roleTj: normalized.roleTj,
+          roleEn: normalized.roleEn,
+          department: normalized.department,
+          bioRu: normalized.bioRu,
+          bioTj: normalized.bioTj,
+          bioEn: normalized.bioEn,
+          quoteRu: normalized.quoteRu,
+          quoteTj: normalized.quoteTj,
+          quoteEn: normalized.quoteEn,
+          contactEmail: normalized.contactEmail,
+          contactPhone: normalized.contactPhone,
+          photoUrl: normalized.photoUrl,
+          initials: normalized.initials,
+          sortOrder: normalized.sortOrder,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(docRef, {
+          ...normalized,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return { savedTo: 'firestore', member: normalized };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, docPath);
+    }
+  }
+
+  return { savedTo: 'local', member: normalized };
+}
+
+export async function deleteTeamMemberItem(
+  id: string,
+  isCloudEditor: boolean
+): Promise<'firestore' | 'local'> {
+  const safeId = sanitizeId(id);
+  const currentLocal = loadLocalTeamMembers();
+  const filtered = currentLocal.filter((item) => item.id !== safeId);
+  saveLocalTeamMembers(filtered);
+
+  if (isCloudEditor && auth.currentUser) {
+    const path = `team/${safeId}`;
+    try {
+      await ensureStarterTeamSeededInFirestore(currentLocal);
+      await deleteDoc(doc(db, 'team', safeId));
       return 'firestore';
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);

@@ -178,6 +178,47 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidTeamMember(data) {
+      return data.keys().hasAll([
+          'id', 'nameRu', 'nameTj', 'nameEn',
+          'roleRu', 'roleTj', 'roleEn', 'department',
+          'bioRu', 'bioTj', 'bioEn',
+          'quoteRu', 'quoteTj', 'quoteEn',
+          'contactEmail', 'contactPhone', 'photoUrl',
+          'initials', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'nameRu', 'nameTj', 'nameEn',
+          'roleRu', 'roleTj', 'roleEn', 'department',
+          'bioRu', 'bioTj', 'bioEn',
+          'quoteRu', 'quoteTj', 'quoteEn',
+          'contactEmail', 'contactPhone', 'photoUrl',
+          'initials', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.nameRu is string && data.nameRu.size() >= 2 && data.nameRu.size() <= 160 &&
+        data.nameTj is string && data.nameTj.size() >= 2 && data.nameTj.size() <= 160 &&
+        data.nameEn is string && data.nameEn.size() >= 2 && data.nameEn.size() <= 160 &&
+        data.roleRu is string && data.roleRu.size() >= 2 && data.roleRu.size() <= 160 &&
+        data.roleTj is string && data.roleTj.size() >= 2 && data.roleTj.size() <= 160 &&
+        data.roleEn is string && data.roleEn.size() >= 2 && data.roleEn.size() <= 160 &&
+        data.department is string && data.department.size() <= 24 &&
+        data.department in ['leadership', 'legal', 'projects', 'finance', 'it', 'programs', 'volunteers'] &&
+        data.bioRu is string && data.bioRu.size() >= 10 && data.bioRu.size() <= 3000 &&
+        data.bioTj is string && data.bioTj.size() >= 10 && data.bioTj.size() <= 3000 &&
+        data.bioEn is string && data.bioEn.size() >= 10 && data.bioEn.size() <= 3000 &&
+        data.quoteRu is string && data.quoteRu.size() <= 600 &&
+        data.quoteTj is string && data.quoteTj.size() <= 600 &&
+        data.quoteEn is string && data.quoteEn.size() <= 600 &&
+        data.contactEmail is string && data.contactEmail.size() <= 160 &&
+        data.contactPhone is string && data.contactPhone.size() <= 40 &&
+        data.photoUrl is string && data.photoUrl.size() <= 350000 &&
+        data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 6 &&
+        data.sortOrder is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Connection check document
     match /test/connection {
       allow get: if true;
@@ -282,6 +323,33 @@ service cloud.firestore {
           'sortOrder', 'updatedAt'
         ]);
       allow delete: if isEditorOrAdmin() && isValidId(partnerId);
+    }
+
+    // Publicly readable NGO team & leadership profiles managed by admins and authenticated passcode editors
+    match /team/{memberId} {
+      allow get: if isValidId(memberId);
+      allow list: if resource.data.sortOrder is number;
+      allow create: if isEditorOrAdmin() &&
+        isValidId(memberId) &&
+        isValidTeamMember(incoming()) &&
+        incoming().id == memberId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEditorOrAdmin() &&
+        isValidId(memberId) &&
+        isValidTeamMember(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'nameRu', 'nameTj', 'nameEn',
+          'roleRu', 'roleTj', 'roleEn', 'department',
+          'bioRu', 'bioTj', 'bioEn',
+          'quoteRu', 'quoteTj', 'quoteEn',
+          'contactEmail', 'contactPhone', 'photoUrl',
+          'initials', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isEditorOrAdmin() && isValidId(memberId);
     }
 
     // User profiles (PII isolated to owner & admin)

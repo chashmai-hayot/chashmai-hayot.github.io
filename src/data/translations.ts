@@ -169,6 +169,7 @@ export interface Translations {
     tabNews: string;
     tabFeedback: string;
     tabPartners: string;
+    tabTeam: string;
     modeCloud: string;
     modeDemo: string;
     copyRuBtn: string;
@@ -443,6 +444,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tabNews: 'Новости',
       tabFeedback: 'Обращения и жалобы',
       tabPartners: 'Партнёры',
+      tabTeam: 'Команда / Сотрудники',
       modeCloud: 'Синхронизация с облаком Firestore активна',
       modeDemo: 'Локальный режим (localStorage) — включите анонимный вход в Firebase Auth для облака',
       copyRuBtn: 'Заполнить пустые поля TJ / EN из RU',
@@ -726,6 +728,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tabNews: 'Ахбор',
       tabFeedback: 'Муроҷиат ва шикоятҳо',
       tabPartners: 'Шарикон',
+      tabTeam: 'Даста / Кормандон',
       modeCloud: 'Ҳамоҳангсозӣ бо абри Firestore фаъол аст',
       modeDemo: 'Реҷаи маҳаллӣ (localStorage) — барои абр вуруди номаълумро дар Firebase фаъол созед',
       copyRuBtn: 'Пур кардани майдонҳои холии TJ / EN аз RU',
@@ -1009,6 +1012,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tabNews: 'News Stories',
       tabFeedback: 'Inquiries & Reports',
       tabPartners: 'Partners',
+      tabTeam: 'Team & Staff',
       modeCloud: 'Firestore cloud synchronization active',
       modeDemo: 'Local mode (localStorage) — enable Anonymous Auth in Firebase Console for cloud sync',
       copyRuBtn: 'Fill empty TJ / EN fields from RU',

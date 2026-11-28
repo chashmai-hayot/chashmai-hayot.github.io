@@ -25,11 +25,14 @@ import {
   compressImageFile,
   deleteNewsArticle,
   deletePartnerItem,
+  deleteTeamMemberItem,
   fetchTeamPasscodeConfig,
   processPartnerLogoFile,
+  processTeamPhotoFile,
   saveLocalNews,
   saveNewsArticle,
   savePartnerItem,
+  saveTeamMemberItem,
   saveTeamPasscodeConfig,
   seedCloudNews,
   subscribeToFeedback,
@@ -42,9 +45,12 @@ import type {
   NewsCategory,
   PartnerEmblemKey,
   PartnerItem,
+  TeamDepartment,
+  TeamMemberItem,
 } from '../types';
 import { PartnerLogo } from './PartnerEmblems';
 import { ResilientImage } from './ResilientImage';
+import { TEAM_DEPARTMENT_LABELS, TeamAvatar } from './TeamSection';
 
 interface AdminPanelProps {
   open: boolean;
@@ -53,9 +59,11 @@ interface AdminPanelProps {
   t: Translations;
   newsList: NewsArticle[];
   partnersList: PartnerItem[];
+  teamList: TeamMemberItem[];
   dataSource: 'firestore' | 'supabase' | 'local';
   onLocalRefresh: () => void;
   onPartnersRefresh: () => void;
+  onTeamRefresh: () => void;
 }
 
 const LOCAL_PASSCODE_KEY = 'chashmai_hayot_local_editor_hash_v1';
@@ -188,6 +196,38 @@ const PARTNER_CATEGORY_OPTIONS: Array<{ value: PartnerItem['category']; label: s
   { value: 'civil_society', label: 'НПО / Гражданское общество' },
 ];
 
+const EMPTY_TEAM_FORM = {
+  id: '',
+  nameRu: '',
+  nameTj: '',
+  nameEn: '',
+  roleRu: '',
+  roleTj: '',
+  roleEn: '',
+  department: 'programs' as TeamDepartment,
+  bioRu: '',
+  bioTj: '',
+  bioEn: '',
+  quoteRu: '',
+  quoteTj: '',
+  quoteEn: '',
+  contactEmail: '',
+  contactPhone: '',
+  photoUrl: '',
+  initials: '',
+  sortOrder: 10,
+};
+
+const TEAM_DEPARTMENT_OPTIONS: Array<{ value: TeamDepartment; label: string }> = [
+  { value: 'leadership', label: 'Руководство' },
+  { value: 'projects', label: 'Проектный менеджмент' },
+  { value: 'legal', label: 'Правовая защита' },
+  { value: 'finance', label: 'Финансы и аудит' },
+  { value: 'it', label: 'IT и цифровизация' },
+  { value: 'programs', label: 'Координация программ' },
+  { value: 'volunteers', label: 'Волонтёрский корпус' },
+];
+
 export function AdminPanel({
   open,
   onClose,
@@ -195,9 +235,11 @@ export function AdminPanel({
   t,
   newsList,
   partnersList,
+  teamList,
   dataSource,
   onLocalRefresh,
   onPartnersRefresh,
+  onTeamRefresh,
 }: AdminPanelProps) {
   const {
     user,
@@ -227,7 +269,7 @@ export function AdminPanel({
   const [showRotatePasscode, setShowRotatePasscode] = useState(false);
   const [newTeamPasscode, setNewTeamPasscode] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'news' | 'partners' | 'feedback'>('news');
+  const [activeTab, setActiveTab] = useState<'news' | 'team' | 'partners' | 'feedback'>('news');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -243,9 +285,17 @@ export function AdminPanel({
   const [partnerForm, setPartnerForm] = useState(EMPTY_PARTNER_FORM);
   const [partnerSaving, setPartnerSaving] = useState(false);
 
+  // Team editor state
+  const [showTeamForm, setShowTeamForm] = useState(false);
+  const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
+  const [teamForm, setTeamForm] = useState(EMPTY_TEAM_FORM);
+  const [teamLangTab, setTeamLangTab] = useState<Language>('ru');
+  const [teamSaving, setTeamSaving] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const jsonImportRef = useRef<HTMLInputElement | null>(null);
   const partnerLogoInputRef = useRef<HTMLInputElement | null>(null);
+  const teamPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   const hasEditorAccess = hasCloudEditorAccess || localSessionUnlocked;
   const activeVerifier = cloudVerifier || localVerifier;
@@ -423,6 +473,8 @@ export function AdminPanel({
     setEditingId(null);
     setShowPartnerForm(false);
     setEditingPartnerId(null);
+    setShowTeamForm(false);
+    setEditingTeamId(null);
     setStatusBanner(null);
   };
 
@@ -659,11 +711,135 @@ export function AdminPanel({
     }
   };
 
+  const openNewTeamForm = () => {
+    setEditingTeamId(null);
+    setTeamForm({
+      ...EMPTY_TEAM_FORM,
+      id: `team-${Date.now()}`,
+      sortOrder: teamList.length + 1,
+    });
+    setTeamLangTab(lang);
+    setShowTeamForm(true);
+    setStatusBanner(null);
+  };
+
+  const openEditTeamForm = (item: TeamMemberItem) => {
+    setEditingTeamId(item.id);
+    setTeamForm({
+      id: item.id,
+      nameRu: item.nameRu,
+      nameTj: item.nameTj,
+      nameEn: item.nameEn,
+      roleRu: item.roleRu,
+      roleTj: item.roleTj,
+      roleEn: item.roleEn,
+      department: item.department,
+      bioRu: item.bioRu,
+      bioTj: item.bioTj,
+      bioEn: item.bioEn,
+      quoteRu: item.quoteRu,
+      quoteTj: item.quoteTj,
+      quoteEn: item.quoteEn,
+      contactEmail: item.contactEmail,
+      contactPhone: item.contactPhone,
+      photoUrl: item.photoUrl,
+      initials: item.initials,
+      sortOrder: item.sortOrder,
+    });
+    setTeamLangTab(lang);
+    setShowTeamForm(true);
+    setStatusBanner(null);
+  };
+
+  const handleTeamPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await processTeamPhotoFile(file);
+      setTeamForm((prev) => ({ ...prev, photoUrl: compressed }));
+      setStatusBanner('Фотография сотрудника сжата и готова к сохранению.');
+    } catch {
+      setStatusBanner('Не удалось обработать фотографию. Попробуйте JPG или PNG.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleCopyTeamRuToEmpty = () => {
+    const srcName = teamForm.nameRu || teamForm.nameTj || teamForm.nameEn;
+    const srcRole = teamForm.roleRu || teamForm.roleTj || teamForm.roleEn;
+    const srcBio = teamForm.bioRu || teamForm.bioTj || teamForm.bioEn;
+    const srcQuote = teamForm.quoteRu || teamForm.quoteTj || teamForm.quoteEn;
+
+    if (!srcName.trim() || !srcRole.trim()) {
+      setStatusBanner('Заполните ФИО и должность хотя бы на одном языке.');
+      return;
+    }
+
+    setTeamForm((prev) => ({
+      ...prev,
+      nameRu: prev.nameRu || srcName,
+      nameTj: prev.nameTj || srcName,
+      nameEn: prev.nameEn || srcName,
+      roleRu: prev.roleRu || srcRole,
+      roleTj: prev.roleTj || srcRole,
+      roleEn: prev.roleEn || srcRole,
+      bioRu: prev.bioRu || srcBio,
+      bioTj: prev.bioTj || srcBio,
+      bioEn: prev.bioEn || srcBio,
+      quoteRu: prev.quoteRu || srcQuote,
+      quoteTj: prev.quoteTj || srcQuote,
+      quoteEn: prev.quoteEn || srcQuote,
+    }));
+    setStatusBanner('Пустые языковые поля сотрудника заполнены.');
+  };
+
+  const handleSaveTeamMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTeamSaving(true);
+    setStatusBanner(null);
+    try {
+      const result = await saveTeamMemberItem(teamForm, hasCloudEditorAccess);
+      onTeamRefresh();
+      setShowTeamForm(false);
+      setEditingTeamId(null);
+      setStatusBanner(
+        result.savedTo === 'firestore'
+          ? 'Сотрудник сохранён в облаке Firestore и сразу обновлён на сайте.'
+          : 'Сотрудник сохранён локально в этом браузере.'
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка сохранения профиля сотрудника.');
+    } finally {
+      setTeamSaving(false);
+    }
+  };
+
+  const handleDeleteTeamMember = async (id: string) => {
+    try {
+      const deletedFrom = await deleteTeamMemberItem(id, hasCloudEditorAccess);
+      onTeamRefresh();
+      setStatusBanner(
+        deletedFrom === 'firestore'
+          ? 'Сотрудник удалён из облака Firestore.'
+          : 'Сотрудник удалён.'
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка удаления сотрудника.');
+    }
+  };
+
   const getLocalizedTitle = (item: NewsArticle) =>
     lang === 'tj' ? item.titleTj : lang === 'en' ? item.titleEn : item.titleRu;
 
   const getLocalizedPartnerName = (item: PartnerItem) =>
     lang === 'tj' ? item.nameTj : lang === 'en' ? item.nameEn : item.nameRu;
+
+  const getLocalizedTeamName = (item: TeamMemberItem) =>
+    lang === 'tj' ? item.nameTj : lang === 'en' ? item.nameEn : item.nameRu;
+
+  const getLocalizedTeamRole = (item: TeamMemberItem) =>
+    lang === 'tj' ? item.roleTj : lang === 'en' ? item.roleEn : item.roleRu;
 
   return (
     <div
@@ -993,6 +1169,15 @@ export function AdminPanel({
                   </button>
                   <button
                     type="button"
+                    onClick={() => setActiveTab('team')}
+                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                      activeTab === 'team' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    {t.admin.tabTeam} ({teamList.length})
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setActiveTab('partners')}
                     className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'partners'
@@ -1062,6 +1247,17 @@ export function AdminPanel({
                       className="hidden"
                     />
                   </div>
+                )}
+
+                {activeTab === 'team' && (
+                  <button
+                    type="button"
+                    onClick={openNewTeamForm}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>+ Добавить сотрудника</span>
+                  </button>
                 )}
 
                 {activeTab === 'partners' && (
@@ -1371,6 +1567,422 @@ export function AdminPanel({
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Team & Leadership Form & List */}
+              {activeTab === 'team' && (
+                <div className="space-y-5">
+                  {showTeamForm && (
+                    <form
+                      onSubmit={handleSaveTeamMember}
+                      className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                        <h3 className="text-base font-bold text-slate-900">
+                          {editingTeamId ? 'Редактировать сотрудника' : 'Добавить сотрудника в команду'}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={handleCopyTeamRuToEmpty}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          <span>{t.admin.copyRuBtn}</span>
+                        </button>
+                      </div>
+
+                      {/* Photo Upload + Avatar Preview */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center p-4 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="sm:col-span-3 flex flex-col items-center justify-center bg-white border border-slate-200 rounded-xl p-4 gap-2">
+                          <TeamAvatar
+                            photoUrl={teamForm.photoUrl}
+                            name={teamForm.nameRu || 'Сотрудник'}
+                            initials={teamForm.initials || 'ЧҲ'}
+                            size="lg"
+                          />
+                          <span className="text-[11px] font-mono text-slate-500">Превью фото</span>
+                        </div>
+
+                        <div className="sm:col-span-9 space-y-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => teamPhotoInputRef.current?.click()}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                            >
+                              <ImageIcon className="w-3.5 h-3.5" />
+                              <span>Загрузить фото с телефона / ПК (автосжатие)</span>
+                            </button>
+                            {teamForm.photoUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setTeamForm((p) => ({ ...p, photoUrl: '' }))}
+                                className="px-3 py-2 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer"
+                              >
+                                Удалить фото
+                              </button>
+                            )}
+                            <input
+                              ref={teamPhotoInputRef}
+                              type="file"
+                              accept="image/*"
+                              onChange={handleTeamPhotoUpload}
+                              className="hidden"
+                            />
+                          </div>
+
+                          <input
+                            type="text"
+                            value={teamForm.photoUrl}
+                            onChange={(e) =>
+                              setTeamForm((p) => ({ ...p, photoUrl: e.target.value }))
+                            }
+                            placeholder="Или вставьте ссылку на фото (если пусто — отображаются инициалы на градиенте)"
+                            className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Department, Sort Order, Contacts */}
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Отдел / Направление *
+                          </label>
+                          <select
+                            value={teamForm.department}
+                            onChange={(e) =>
+                              setTeamForm((p) => ({
+                                ...p,
+                                department: e.target.value as TeamDepartment,
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          >
+                            {TEAM_DEPARTMENT_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Порядок (1 = сверху) *
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={999}
+                            required
+                            value={teamForm.sortOrder}
+                            onChange={(e) =>
+                              setTeamForm((p) => ({
+                                ...p,
+                                sortOrder: Number(e.target.value) || 1,
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Инициалы (напр. БР)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={6}
+                            value={teamForm.initials}
+                            onChange={(e) =>
+                              setTeamForm((p) => ({
+                                ...p,
+                                initials: e.target.value.toUpperCase(),
+                              }))
+                            }
+                            placeholder="Авто"
+                            className="w-full px-3 py-2 text-sm font-mono uppercase border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Рабочий Email (опционально)
+                          </label>
+                          <input
+                            type="email"
+                            maxLength={160}
+                            value={teamForm.contactEmail}
+                            onChange={(e) =>
+                              setTeamForm((p) => ({ ...p, contactEmail: e.target.value }))
+                            }
+                            placeholder="name@chashmaihayot.tj"
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Рабочий телефон (опционально)
+                          </label>
+                          <input
+                            type="tel"
+                            maxLength={40}
+                            value={teamForm.contactPhone}
+                            onChange={(e) =>
+                              setTeamForm((p) => ({ ...p, contactPhone: e.target.value }))
+                            }
+                            placeholder="+992 92 ..."
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Language Tabs for Name, Role, Bio, Quote */}
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+                          {(['ru', 'tj', 'en'] as Language[]).map((code) => (
+                            <button
+                              key={code}
+                              type="button"
+                              onClick={() => setTeamLangTab(code)}
+                              className={`px-3 py-1 text-xs font-semibold rounded-md cursor-pointer ${
+                                teamLangTab === code
+                                  ? 'bg-white text-teal-800 shadow-xs'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              {code === 'ru' ? 'Русский' : code === 'tj' ? 'Тоҷикӣ' : 'English'}
+                            </button>
+                          ))}
+                        </div>
+
+                        {teamLangTab === 'ru' && (
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <input
+                                type="text"
+                                required
+                                minLength={2}
+                                maxLength={160}
+                                value={teamForm.nameRu}
+                                onChange={(e) =>
+                                  setTeamForm((p) => ({ ...p, nameRu: e.target.value }))
+                                }
+                                placeholder="ФИО сотрудника (RU) *"
+                                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                              />
+                              <input
+                                type="text"
+                                required
+                                minLength={2}
+                                maxLength={160}
+                                value={teamForm.roleRu}
+                                onChange={(e) =>
+                                  setTeamForm((p) => ({ ...p, roleRu: e.target.value }))
+                                }
+                                placeholder="Должность (RU) *"
+                                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                              />
+                            </div>
+                            <textarea
+                              rows={3}
+                              required
+                              minLength={10}
+                              maxLength={3000}
+                              value={teamForm.bioRu}
+                              onChange={(e) =>
+                                setTeamForm((p) => ({ ...p, bioRu: e.target.value }))
+                              }
+                              placeholder="Краткая биография и зона ответственности (RU) *"
+                              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                            />
+                            <input
+                              type="text"
+                              maxLength={600}
+                              value={teamForm.quoteRu}
+                              onChange={(e) =>
+                                setTeamForm((p) => ({ ...p, quoteRu: e.target.value }))
+                              }
+                              placeholder="Цитата о миссии НПО (RU, опционально)"
+                              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                        )}
+
+                        {teamLangTab === 'tj' && (
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={teamForm.nameTj}
+                                onChange={(e) =>
+                                  setTeamForm((p) => ({ ...p, nameTj: e.target.value }))
+                                }
+                                placeholder="Ному насаб (TJ)"
+                                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                              />
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={teamForm.roleTj}
+                                onChange={(e) =>
+                                  setTeamForm((p) => ({ ...p, roleTj: e.target.value }))
+                                }
+                                placeholder="Вазифа (TJ)"
+                                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                              />
+                            </div>
+                            <textarea
+                              rows={3}
+                              maxLength={3000}
+                              value={teamForm.bioTj}
+                              onChange={(e) =>
+                                setTeamForm((p) => ({ ...p, bioTj: e.target.value }))
+                              }
+                              placeholder="Маълумоти мухтасар ва самти масъулият (TJ)"
+                              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                            />
+                            <input
+                              type="text"
+                              maxLength={600}
+                              value={teamForm.quoteTj}
+                              onChange={(e) =>
+                                setTeamForm((p) => ({ ...p, quoteTj: e.target.value }))
+                              }
+                              placeholder="Иқтибос дар бораи рисолати ТҶ (TJ)"
+                              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                        )}
+
+                        {teamLangTab === 'en' && (
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={teamForm.nameEn}
+                                onChange={(e) =>
+                                  setTeamForm((p) => ({ ...p, nameEn: e.target.value }))
+                                }
+                                placeholder="Full Name (EN)"
+                                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                              />
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={teamForm.roleEn}
+                                onChange={(e) =>
+                                  setTeamForm((p) => ({ ...p, roleEn: e.target.value }))
+                                }
+                                placeholder="Title / Position (EN)"
+                                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                              />
+                            </div>
+                            <textarea
+                              rows={3}
+                              maxLength={3000}
+                              value={teamForm.bioEn}
+                              onChange={(e) =>
+                                setTeamForm((p) => ({ ...p, bioEn: e.target.value }))
+                              }
+                              placeholder="Short biography and responsibilities (EN)"
+                              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                            />
+                            <input
+                              type="text"
+                              maxLength={600}
+                              value={teamForm.quoteEn}
+                              onChange={(e) =>
+                                setTeamForm((p) => ({ ...p, quoteEn: e.target.value }))
+                              }
+                              placeholder="Mission quote (EN, optional)"
+                              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowTeamForm(false);
+                            setEditingTeamId(null);
+                          }}
+                          className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                        >
+                          {t.admin.cancelBtn}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={teamSaving}
+                          className="px-5 py-2.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                        >
+                          {teamSaving ? 'Сохранение...' : 'Сохранить сотрудника'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className="space-y-3">
+                    {teamList.map((member) => (
+                      <div
+                        key={member.id}
+                        className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <TeamAvatar
+                            photoUrl={member.photoUrl}
+                            name={getLocalizedTeamName(member)}
+                            initials={member.initials}
+                            size="sm"
+                          />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold text-teal-800 tabular-nums">
+                                #{member.sortOrder}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-semibold text-teal-800">
+                                {TEAM_DEPARTMENT_LABELS[lang][member.department]}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-bold text-slate-900 truncate">
+                              {getLocalizedTeamName(member)}
+                            </h4>
+                            <p className="text-xs text-slate-600 truncate">
+                              {getLocalizedTeamRole(member)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditTeamForm(member)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Редактировать</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteTeamMember(member.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Удалить</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

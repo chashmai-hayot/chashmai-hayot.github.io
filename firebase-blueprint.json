@@ -209,6 +209,50 @@
         "category", "emblemKey", "logoUrl", "websiteUrl",
         "sortOrder", "createdAt", "updatedAt"
       ]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "NGO leadership, legal counsel, program coordinator, IT, or volunteer team member profile",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "nameRu": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "nameTj": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "roleRu": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "roleTj": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "roleEn": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "department": {
+          "type": "string",
+          "enum": ["leadership", "legal", "projects", "finance", "it", "programs", "volunteers"],
+          "maxLength": 24
+        },
+        "bioRu": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "bioTj": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "bioEn": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "quoteRu": { "type": "string", "maxLength": 600 },
+        "quoteTj": { "type": "string", "maxLength": 600 },
+        "quoteEn": { "type": "string", "maxLength": 600 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 350000 },
+        "initials": { "type": "string", "minLength": 1, "maxLength": 6 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "nameRu", "nameTj", "nameEn",
+        "roleRu", "roleTj", "roleEn", "department",
+        "bioRu", "bioTj", "bioEn",
+        "quoteRu", "quoteTj", "quoteEn",
+        "contactEmail", "contactPhone", "photoUrl",
+        "initials", "sortOrder", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -235,6 +279,10 @@
     "/partners/{partnerId}": {
       "schema": { "$ref": "#/entities/Partner" },
       "description": "Publicly readable partner & donor organizations managed by admins and authenticated editors"
+    },
+    "/team/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Publicly readable team & leadership directory managed by admins and authenticated editors"
     }
   }
 }

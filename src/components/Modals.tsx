@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, Copy, Download, Printer, ShieldCheck, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowUpRight, Check, Copy, Cpu, Download, Printer, ShieldCheck, X } from 'lucide-react';
 import type { Translations } from '../data/translations';
 import { submitFeedback } from '../services/storageService';
 import type {
@@ -912,6 +912,182 @@ export function LegalNoticeModal({
           {paragraphs.map((text, idx) => (
             <p key={idx}>{text}</p>
           ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const ARCHITECT_STACK_TAGS = [
+  'React 19',
+  'TypeScript',
+  'Tailwind CSS',
+  'Cloud Firestore',
+  'AI Assistant',
+  'WCAG 2.1 AA',
+  'Zero-Latency Static',
+];
+
+export function ArchitectModal({
+  open,
+  lang,
+  onClose,
+}: {
+  open: boolean;
+  lang: Language;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const copy =
+    lang === 'tj'
+      ? {
+          kicker: 'Корти меъмори портал',
+          statusBadge: 'Ташаббуси рақамии Pro Bono • Саҳм дар рушди ҷомеаи шаҳрвандӣ',
+          name: 'Абдуллоев Ҳасан Акпарович',
+          role: 'IT-меъмор ва таҳиягари экосистемаи рақамии ТҶ «Чашмаи Ҳаёт», асосгузори Hasan Group.',
+          description:
+            'Дар доираи шарикии технологии Hasan Group тибқи стандартҳои байналмилалии башардӯстона таҳия ва ба ТҶ «Чашмаи Ҳаёт» супорида шудааст.',
+          stackLabel: 'Стеки технологӣ ва меъморӣ',
+          portfolioBtn: 'Портфолиои таҳиягар',
+          closeBtn: 'Пӯшидан',
+        }
+      : lang === 'en'
+        ? {
+            kicker: 'Portal Architect Card',
+            statusBadge: 'Pro Bono Digital Initiative • Tech for Social Impact',
+            name: 'Hasan Akparovich Abdulloev',
+            role: 'IT Architect & Digital Ecosystem Developer for PO «Chashmai Hayot», Founder of Hasan Group.',
+            description:
+              'Engineered and transferred to PO «Chashmai Hayot» within the Hasan Group technological partnership in compliance with international humanitarian standards.',
+            stackLabel: 'Architecture & Technology Stack',
+            portfolioBtn: 'Developer Portfolio',
+            closeBtn: 'Close',
+          }
+        : {
+            kicker: 'Карточка архитектора портала',
+            statusBadge: 'Pro Bono Digital Initiative • Вклад в развитие гражданского общества',
+            name: 'Абдуллоев Хасан Акпарович',
+            role: 'IT-архитектор и разработчик цифровой экосистемы ОО «Чашмаи Ҳаёт», основатель Hasan Group.',
+            description:
+              'Разработано и передано ОО «Чашмаи Ҳаёт» в рамках технологического партнёрства Hasan Group по международным гуманитарным стандартам.',
+            stackLabel: 'Технологический стек и стандарты',
+            portfolioBtn: 'Портфолио разработчика',
+            closeBtn: 'Закрыть',
+          };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={copy.kicker}
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-2xl rounded-2xl bg-[#090D16] text-slate-100 border border-emerald-500/30 shadow-[0_28px_90px_-16px_rgba(16,185,129,0.28)] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Subtle Cyber-Editorial ambient gradient hairline top */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/75 to-emerald-400/75"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-amber-500/10 blur-3xl"
+          aria-hidden="true"
+        />
+
+        <div className="relative p-6 sm:p-8 space-y-6">
+          {/* Top bar: status badge + close icon */}
+          <div className="flex items-start justify-between gap-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500/15 via-emerald-500/15 to-teal-500/15 border border-amber-400/35 text-xs font-medium text-amber-200 tracking-wide">
+              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+              </span>
+              <span>{copy.statusBadge}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              aria-label={copy.closeBtn}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Architect Identity Header */}
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 text-xs font-mono tracking-wider uppercase text-emerald-400/90">
+              <Cpu className="w-3.5 h-3.5" />
+              <span>{copy.kicker}</span>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-bold font-editorial tracking-tight text-white">
+              {copy.name}
+            </h3>
+            <p className="text-sm sm:text-base font-medium !text-emerald-300 leading-relaxed">
+              {copy.role}
+            </p>
+          </div>
+
+          {/* Glass Description Card */}
+          <div className="rounded-xl bg-white/[0.04] backdrop-blur-md border border-white/10 p-4 sm:p-5">
+            <p className="text-sm !text-slate-300 leading-relaxed">{copy.description}</p>
+          </div>
+
+          {/* Stack Tags */}
+          <div className="space-y-2.5">
+            <div className="text-xs font-mono tracking-wider uppercase text-slate-400">
+              {copy.stackLabel}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {ARCHITECT_STACK_TAGS.map((tag) => (
+                <span
+                  key={tag}
+                  className="px-3 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-xs font-mono tracking-wide shadow-[0_0_14px_-4px_rgba(16,185,129,0.35)]"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <a
+              href="https://hasangroup.github.io"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-semibold text-xs sm:text-sm shadow-[0_10px_28px_-6px_rgba(16,185,129,0.55)] transition-all cursor-pointer"
+            >
+              <span>{copy.portfolioBtn}</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </a>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+            >
+              {copy.closeBtn}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -7,7 +7,7 @@ import type {
   ProjectItem,
   PublicationItem,
   RegionalHubItem,
-  TeamMember,
+  TeamMemberItem,
 } from '../types';
 
 export const WORK_DIRECTIONS: Array<{
@@ -213,146 +213,222 @@ export const TIMELINE_MILESTONES: Array<{
   },
 ];
 
-export const TEAM_MEMBERS: TeamMember[] = [
+export const INITIAL_TEAM_MEMBERS: TeamMemberItem[] = [
   {
     id: 'rakhimova-b',
     initials: 'БР',
-    accentBg: 'bg-teal-900 text-white',
-    name: {
-      ru: 'Рахимова Биходжал Фатхитдиновна',
-      tj: 'Раҳимова Биҳоҷал Фатҳитдиновна',
-      en: 'Bikhodzhal Rakhimova',
-    },
-    role: {
-      ru: 'Председатель правления · Учредитель',
-      tj: 'Раиси раёсат · Муассис',
-      en: 'Chair of the Board · Founder',
-    },
-    bio: {
-      ru: 'Государственный деятель и эксперт с 60-летним стажем. Заместитель Премьер-министра СССР (1991). Номинант на Нобелевскую премию мира (2005). Лидер в области гендерного равенства, земельной реформы и прав сельских женщин. Национальный советник ООН-Женщины, UNIFEM и ПРООН.',
-      tj: 'Ходими давлатӣ ва коршиноси дорои собиқаи 60-сола. Муовини Сарвазири ИҶШС (1991). Номзад ба Ҷоизаи сулҳи Нобел (2005). Пешвои баробарии гендерӣ, ислоҳоти замин ва ҳуқуқи занони деҳот. Мушовири миллии СММ-Занон ва БРСММ.',
-      en: 'Stateswoman and expert with 60 years of public service. Deputy Prime Minister of the USSR (1991). Nobel Peace Prize nominee (2005). Pioneer in gender equality, land reform, and rural women’s rights; National Advisor to UN Women, UNIFEM, and UNDP.',
-    },
+    department: 'leadership',
+    sortOrder: 1,
+    photoUrl: '',
+    contactEmail: 'ngo.chashmaihayot.tj@gmail.com',
+    contactPhone: '+992 92 825 32 66',
+    nameRu: 'Рахимова Биходжал Фатхитдиновна',
+    nameTj: 'Раҳимова Биҳоҷал Фатҳитдиновна',
+    nameEn: 'Bikhodzhal Rakhimova',
+    roleRu: 'Председатель ОО «Чашмаи Ҳаёт» · Учредитель',
+    roleTj: 'Раиси ТҶ «Чашмаи Ҳаёт» · Муассис',
+    roleEn: 'Chair of PO Chashmai Hayot · Founder',
+    bioRu:
+      'Государственный деятель и эксперт с 60-летним стажем. Заместитель Премьер-министра СССР (1991). Номинант на Нобелевскую премию мира (2005). Лидер в области гендерного равенства, земельной реформы и прав сельских женщин. Национальный советник ООН-Женщины, UNIFEM и ПРООН.',
+    bioTj:
+      'Ходими давлатӣ ва коршиноси дорои собиқаи 60-сола. Муовини Сарвазири ИҶШС (1991). Номзад ба Ҷоизаи сулҳи Нобел (2005). Пешвои баробарии гендерӣ, ислоҳоти замин ва ҳуқуқи занони деҳот. Мушовири миллии СММ-Занон ва БРСММ.',
+    bioEn:
+      'Stateswoman and expert with 60 years of public service. Deputy Prime Minister of the USSR (1991). Nobel Peace Prize nominee (2005). Pioneer in gender equality, land reform, and rural women’s rights; National Advisor to UN Women, UNIFEM, and UNDP.',
+    quoteRu:
+      'Каждая женщина и каждая семья в Таджикистане заслуживает правовой защиты, достойного труда и уверенности в завтрашнем дне.',
+    quoteTj:
+      'Ҳар як зан ва ҳар як оила дар Тоҷикистон сазовори ҳифзи ҳуқуқӣ, меҳнати шоиста ва эътимод ба фардо аст.',
+    quoteEn:
+      'Every woman and every family in Tajikistan deserves legal protection, dignified livelihoods, and confidence in tomorrow.',
   },
   {
     id: 'boboeva-r',
     initials: 'РБ',
-    accentBg: 'bg-slate-800 text-white',
-    name: {
-      ru: 'Бобоева Рафоат Шарифовна',
-      tj: 'Бобоева Рафоат Шарифовна',
-      en: 'Rafoat Boboeva',
-    },
-    role: {
-      ru: 'Учредитель · Независимый консультант',
-      tj: 'Муассис · Мушовири мустақил',
-      en: 'Founder · Independent Advisor',
-    },
-    bio: {
-      ru: 'Топ-менеджер и эксперт с многолетним опытом в защите прав человека, социальной реабилитации и управлении проектами (UNICEF, МОМ, APWLD). Специалист по координации гуманитарных программ, гендерному равенству и защите уязвимых групп. Автор методических пособий.',
-      tj: 'Менеҷери аршад ва коршиноси ботаҷриба дар ҳифзи ҳуқуқи инсон, барқарорсозии иҷтимоӣ ва идоракунии лоиҳаҳо (UNICEF, СБМ, APWLD). Муаллифи дастурҳои методӣ ва иштирокчии форумҳои ҷаҳонӣ.',
-      en: 'Senior specialist in human rights advocacy, social rehabilitation, and humanitarian program governance (UNICEF, IOM, APWLD). Author of methodological manuals and participant in global civil society forums.',
-    },
+    department: 'leadership',
+    sortOrder: 2,
+    photoUrl: '',
+    contactEmail: 'rboboeva@gmail.com',
+    contactPhone: '+992 92 825 32 66',
+    nameRu: 'Бобоева Рафоат Шарифовна',
+    nameTj: 'Бобоева Рафоат Шарифовна',
+    nameEn: 'Rafoat Boboeva',
+    roleRu: 'Учредитель · Эксперт по защите прав человека',
+    roleTj: 'Муассис · Коршиноси ҳифзи ҳуқуқи инсон',
+    roleEn: 'Founder · Human Rights Advisor',
+    bioRu:
+      'Топ-менеджер и эксперт с многолетним опытом в защите прав человека, социальной реабилитации и управлении проектами (UNICEF, МОМ, APWLD). Специалист по координации гуманитарных программ, гендерному равенству и защите уязвимых групп. Автор методических пособий.',
+    bioTj:
+      'Менеҷери аршад ва коршиноси ботаҷриба дар ҳифзи ҳуқуқи инсон, барқарорсозии иҷтимоӣ ва идоракунии лоиҳаҳо (UNICEF, СБМ, APWLD). Муаллифи дастурҳои методӣ ва иштирокчии форумҳои ҷаҳонӣ.',
+    bioEn:
+      'Senior specialist in human rights advocacy, social rehabilitation, and humanitarian program governance (UNICEF, IOM, APWLD). Author of methodological manuals and participant in global civil society forums.',
+    quoteRu:
+      'Защита уязвимых людей начинается с уважения их достоинства и доступной правовой поддержки в каждом селе и городе.',
+    quoteTj:
+      'Ҳифзи гурӯҳҳои осебпазир аз эҳтироми шаъну шараф ва кӯмаки дастраси ҳуқуқӣ дар ҳар деҳаву шаҳр оғоз меёбад.',
+    quoteEn:
+      'Protecting vulnerable people starts with respecting their dignity and delivering accessible legal aid in every town and village.',
   },
   {
     id: 'rakhimova-m',
     initials: 'МР',
-    accentBg: 'bg-teal-700 text-white',
-    name: {
-      ru: 'Мархабо Рахимова',
-      tj: 'Марҳабо Раҳимова',
-      en: 'Markhabo Rakhimova',
-    },
-    role: {
-      ru: 'Исполнительный директор · Руководитель проектов',
-      tj: 'Директори иҷроия · Роҳбари лоиҳаҳо',
-      en: 'Executive Director · Program Lead',
-    },
-    bio: {
-      ru: 'Топ-менеджер с 25-летним опытом в государственном управлении, бизнесе и международных проектах (Всемирный банк, GIZ, USAID, МОМ). Эксперт по операционному управлению, финансовому контролю и соблюдению международных стандартов грантовой отчётности.',
-      tj: 'Роҳбари дорои таҷрибаи 25-сола дар идоракунии давлатӣ, соҳибкорӣ ва лоиҳаҳои байналмилалӣ (Бонки Ҷаҳонӣ, GIZ, USAID, СБМ). Коршиноси идоракунии амалиётӣ ва ҳисоботдиҳии грантӣ.',
-      en: 'Executive with 25 years across public administration, enterprise, and international development (World Bank, GIZ, USAID, IOM). Leads operations, donor compliance, and 100% transparent grant reporting.',
-    },
-  },
-  {
-    id: 'sadykova-n',
-    initials: 'НС',
-    accentBg: 'bg-amber-700 text-white',
-    name: {
-      ru: 'Садыкова Наргиза Вайдуллаевна',
-      tj: 'Содиқова Наргиза Вайдуллаевна',
-      en: 'Nargiza Sadykova',
-    },
-    role: {
-      ru: 'Главный бухгалтер · Финансовый менеджер',
-      tj: 'Сармуҳосиб · Менеҷери молия',
-      en: 'Chief Accountant · Finance Manager',
-    },
-    bio: {
-      ru: 'Эксперт в бухгалтерском учёте и финансовом администрировании с 20+ годами опыта в госсекторе, образовании, банковской сфере и телекоммуникациях (Beeline). Специалист по аудиту, налоговому планированию и грантовому финменеджменту.',
-      tj: 'Мутахассиси ҳисобдории муҳосибӣ ва маъмурияти молия бо собиқаи зиёда аз 20-сола дар бахшҳои давлатӣ, бонкӣ, маориф ва телекоммуникатсия (Beeline).',
-      en: 'Senior finance leader with 20+ years in public sector, education, banking, and telecoms (Beeline). Oversees grant financial integrity, audits, and compliance.',
-    },
+    department: 'projects',
+    sortOrder: 3,
+    photoUrl: '',
+    contactEmail: 'marhabohon72@mail.ru',
+    contactPhone: '+992 92 117 99 91',
+    nameRu: 'Мархабо Рахимова',
+    nameTj: 'Марҳабо Раҳимова',
+    nameEn: 'Markhabo Rakhimova',
+    roleRu: 'Исполнительный директор · Координатор проектов',
+    roleTj: 'Директори иҷроия · Ҳамоҳангсози лоиҳаҳо',
+    roleEn: 'Executive Director · Project Coordinator',
+    bioRu:
+      'Топ-менеджер с 25-летним опытом в государственном управлении, бизнесе и международных проектах (Всемирный банк, GIZ, USAID, МОМ). Эксперт по операционному управлению, финансовому контролю и соблюдению международных стандартов грантовой отчётности.',
+    bioTj:
+      'Роҳбари дорои таҷрибаи 25-сола дар идоракунии давлатӣ, соҳибкорӣ ва лоиҳаҳои байналмилалӣ (Бонки Ҷаҳонӣ, GIZ, USAID, СБМ). Коршиноси идоракунии амалиётӣ ва ҳисоботдиҳии грантӣ.',
+    bioEn:
+      'Executive with 25 years across public administration, enterprise, and international development (World Bank, GIZ, USAID, IOM). Leads operations, donor compliance, and 100% transparent grant reporting.',
+    quoteRu:
+      'Прозрачность управления и измеримый результат для людей — основа многолетнего доверия международных доноров и партнёров.',
+    quoteTj:
+      'Шаффофияти идоракунӣ ва натиҷаи воқеӣ барои мардум асоси эътимоди бисёрсолаи донорҳо ва шарикон аст.',
+    quoteEn:
+      'Transparent governance and measurable impact for communities form the bedrock of long-term donor and partner trust.',
   },
   {
     id: 'khomidova-m',
     initials: 'МХ',
-    accentBg: 'bg-slate-700 text-white',
-    name: {
-      ru: 'Хомидова Манзура',
-      tj: 'Ҳомидова Манзура',
-      en: 'Manzura Khomidova',
-    },
-    role: {
-      ru: 'Эксперт по международному праву · Доцент',
-      tj: 'Коршиноси ҳуқуқи байналмилалӣ · Дотсент',
-      en: 'International Law Expert · Associate Professor',
-    },
-    bio: {
-      ru: 'Признанный эксперт в области международного и гуманитарного права (образование СПбГУ), доцент ТГУПБП. Специалист по Римскому статуту МУС, координатор проектов МККК и ПРООН. Отличник образования и науки Республики Таджикистан (2023).',
-      tj: 'Коршиноси эътирофшудаи ҳуқуқи байналмилалӣ ва башардӯстона (хатмкардаи ДДС), дотсенти ДДҲБСТ. Ҳамоҳангсози лоиҳаҳои КБСС ва БРСММ. Аълочии маориф ва илми ҶТ (2023).',
-      en: 'International & humanitarian law scholar (SPbU alumna), Associate Professor at TSULBP. Coordinator for ICRC and UNDP legal education programs; Honoree of Education & Science of Tajikistan (2023).',
-    },
+    department: 'legal',
+    sortOrder: 4,
+    photoUrl: '',
+    contactEmail: 'ngo.chashmaihayot.tj@gmail.com',
+    contactPhone: '+992 92 825 32 66',
+    nameRu: 'Хомидова Манзура',
+    nameTj: 'Ҳомидова Манзура',
+    nameEn: 'Manzura Khomidova',
+    roleRu: 'Юрист-консультант · Эксперт по международному праву',
+    roleTj: 'Ҳуқуқшинос-мушовир · Коршиноси ҳуқуқи байналмилалӣ',
+    roleEn: 'Legal Counsel · International Law Expert',
+    bioRu:
+      'Признанный эксперт в области международного и гуманитарного права (образование СПбГУ), доцент ТГУПБП. Специалист по Римскому статуту МУС, координатор проектов МККК и ПРООН. Отличник образования и науки Республики Таджикистан (2023).',
+    bioTj:
+      'Коршиноси эътирофшудаи ҳуқуқи байналмилалӣ ва башардӯстона (хатмкардаи ДДС), дотсенти ДДҲБСТ. Ҳамоҳангсози лоиҳаҳои КБСС ва БРСММ. Аълочии маориф ва илми ҶТ (2023).',
+    bioEn:
+      'International & humanitarian law scholar (SPbU alumna), Associate Professor at TSULBP. Coordinator for ICRC and UNDP legal education programs; Honoree of Education & Science of Tajikistan (2023).',
+    quoteRu:
+      'Знание своих законных прав превращает уязвимость в силу и защищает семьи от трудовой эксплуатации и произвола.',
+    quoteTj:
+      'Донистани ҳуқуқҳои қонунии худ осебпазириро ба тавонмандӣ табдил дода, оилаҳоро аз истисмор ҳифз мекунад.',
+    quoteEn:
+      'Legal literacy turns vulnerability into agency and shields families from exploitation and abuse.',
   },
   {
-    id: 'sharifova-n',
-    initials: 'НШ',
-    accentBg: 'bg-emerald-800 text-white',
-    name: {
-      ru: 'Шарифова Низоматмо Устосафаровна',
-      tj: 'Шарифова Низоматмо Устосафаровна',
-      en: 'Nizomatmo Sharifova',
-    },
-    role: {
-      ru: 'Руководитель группы · Эксперт пчеловодства',
-      tj: 'Роҳбари гурӯҳ · Коршиноси занбӯрпарварӣ',
-      en: 'Cooperative Lead · Beekeeping Specialist',
-    },
-    bio: {
-      ru: 'Руководитель женской группы пчеловодов «Кухсор» (117 женщин). Эксперт по созданию добавленной стоимости и развитию бренда «Матчинский мёд» в горных районах Согдийской области. Награждена Грамотой Президента РТ (2023).',
-      tj: 'Роҳбари гурӯҳи занонаи занбӯрпарварони «Кӯҳсор» (117 зан). Муаллифи ташаббуси бренди «Асали Мастчоҳ». Бо Ифтихорномаи Президенти ҶТ (2023) сарфароз гардидааст.',
-      en: 'Leader of the "Kuhsor" women’s beekeeping cooperative (117 women) developing the "Matcha Honey" rural enterprise brand. Awarded a Presidential Certificate of Honor (2023).',
-    },
+    id: 'sadykova-n',
+    initials: 'НС',
+    department: 'finance',
+    sortOrder: 5,
+    photoUrl: '',
+    contactEmail: 'ngo.chashmaihayot.tj@gmail.com',
+    contactPhone: '',
+    nameRu: 'Садыкова Наргиза Вайдуллаевна',
+    nameTj: 'Содиқова Наргиза Вайдуллаевна',
+    nameEn: 'Nargiza Sadykova',
+    roleRu: 'Главный бухгалтер · Финансовый менеджер',
+    roleTj: 'Сармуҳосиб · Менеҷери молия',
+    roleEn: 'Chief Accountant · Finance Manager',
+    bioRu:
+      'Эксперт в бухгалтерском учёте и финансовом администрировании с 20+ годами опыта в госсекторе, образовании, банковской сфере и телекоммуникациях (Beeline). Специалист по аудиту, налоговому планированию и грантовому финменеджменту.',
+    bioTj:
+      'Мутахассиси ҳисобдории муҳосибӣ ва маъмурияти молия бо собиқаи зиёда аз 20-сола дар бахшҳои давлатӣ, бонкӣ, маориф ва телекоммуникатсия (Beeline).',
+    bioEn:
+      'Senior finance leader with 20+ years in public sector, education, banking, and telecoms (Beeline). Oversees grant financial integrity, audits, and compliance.',
+    quoteRu:
+      'Каждый грантовый сомони и доллар расходуется строго по целевому назначению с полной аудиторской прослеживаемостью.',
+    quoteTj:
+      'Ҳар як маблағи грантӣ қатъиян мувофиқи мақсад ва бо шаффофияти пурраи аудиторӣ истифода мешавад.',
+    quoteEn:
+      'Every grant dollar is allocated strictly to mission outcomes with complete audit traceability.',
   },
   {
     id: 'abdulloev-h',
     initials: 'ХА',
-    accentBg: 'bg-teal-800 text-white',
-    name: {
-      ru: 'Абдуллоев Хасан',
-      tj: 'Абдуллоев Ҳасан',
-      en: 'Hasan Abdulloev',
-    },
-    role: {
-      ru: 'IT-специалист · Full-stack разработчик',
-      tj: 'Мутахассиси IT · Барномасози Full-stack',
-      en: 'IT Specialist · Full-Stack Engineer',
-    },
-    bio: {
-      ru: 'Full-stack разработчик, основатель IT-холдинга «Hasan Group». Экспертиза в React, FastAPI и кибербезопасности. Куратор цифровой трансформации ОО «Чашмаи Ҳаёт», автор проектов ZED OS, Gemini Health AI и Vtor-TJ, участник Google Summer of Code и Generation Connect ITU.',
-      tj: 'Барномасози Full-stack, муассиси «Hasan Group». Мутахассиси React, FastAPI ва амнияти киберӣ. Масъули рақамикунонии ТҶ «Чашмаи Ҳаёт», иштирокчии Google Summer of Code ва Generation Connect ITU.',
-      en: 'Full-stack engineer & founder of Hasan Group specializing in React, FastAPI, and cybersecurity. Leads digital systems at PO Chashmai Hayot; participant in Google Summer of Code and ITU Generation Connect.',
-    },
+    department: 'it',
+    sortOrder: 6,
+    photoUrl: '',
+    contactEmail: 'abdulloevhasan965@gmail.com',
+    contactPhone: '',
+    nameRu: 'Абдуллоев Хасан',
+    nameTj: 'Абдуллоев Ҳасан',
+    nameEn: 'Hasan Abdulloev',
+    roleRu: 'IT-специалист · Full-stack разработчик',
+    roleTj: 'Мутахассиси IT · Барномасози Full-stack',
+    roleEn: 'IT Specialist · Full-Stack Engineer',
+    bioRu:
+      'Full-stack разработчик, основатель IT-холдинга «Hasan Group». Экспертиза в React, FastAPI и кибербезопасности. Куратор цифровой трансформации ОО «Чашмаи Ҳаёт», автор проектов ZED OS, Gemini Health AI и Vtor-TJ, участник Google Summer of Code и Generation Connect ITU.',
+    bioTj:
+      'Барномасози Full-stack, муассиси «Hasan Group». Мутахассиси React, FastAPI ва амнияти киберӣ. Масъули рақамикунонии ТҶ «Чашмаи Ҳаёт», иштирокчии Google Summer of Code ва Generation Connect ITU.',
+    bioEn:
+      'Full-stack engineer & founder of Hasan Group specializing in React, FastAPI, and cybersecurity. Leads digital systems at PO Chashmai Hayot; participant in Google Summer of Code and ITU Generation Connect.',
+    quoteRu:
+      'Современные веб-технологии и надёжная защита данных делают гуманитарную помощь быстрой, доступной и безопасной для каждого гражданина.',
+    quoteTj:
+      'Технологияҳои муосир ва ҳифзи боэътимоди маълумот дастрасӣ ба кӯмаки башардӯстонаро зудтар ва бехатартар месозанд.',
+    quoteEn:
+      'Modern digital tools and strong data security make humanitarian legal aid faster, accessible, and safe for everyone.',
+  },
+  {
+    id: 'sharifova-n',
+    initials: 'НШ',
+    department: 'programs',
+    sortOrder: 7,
+    photoUrl: '',
+    contactEmail: 'ngo.chashmaihayot.tj@gmail.com',
+    contactPhone: '',
+    nameRu: 'Шарифова Низоматмо Устосафаровна',
+    nameTj: 'Шарифова Низоматмо Устосафаровна',
+    nameEn: 'Nizomatmo Sharifova',
+    roleRu: 'Координатор программ · Руководитель группы «Кухсор»',
+    roleTj: 'Ҳамоҳангсози барномаҳо · Роҳбари гурӯҳи «Кӯҳсор»',
+    roleEn: 'Program Coordinator · Cooperative Lead',
+    bioRu:
+      'Руководитель женской группы пчеловодов «Кухсор» (117 женщин). Эксперт по созданию добавленной стоимости и развитию бренда «Матчинский мёд» в горных районах Согдийской области. Награждена Грамотой Президента РТ (2023).',
+    bioTj:
+      'Роҳбари гурӯҳи занонаи занбӯрпарварони «Кӯҳсор» (117 зан). Муаллифи ташаббуси бренди «Асали Мастчоҳ». Бо Ифтихорномаи Президенти ҶТ (2023) сарфароз гардидааст.',
+    bioEn:
+      'Leader of the "Kuhsor" women’s beekeeping cooperative (117 women) developing the "Matcha Honey" rural enterprise brand. Awarded a Presidential Certificate of Honor (2023).',
+    quoteRu:
+      'Когда сельская женщина получает профессию и поддержку кооператива, меняется благополучие всей её семьи и кишлака.',
+    quoteTj:
+      'Вақте зани деҳот соҳиби касб ва дастгирии кооператив мешавад, зиндагии тамоми оила ва деҳа беҳтар мегардад.',
+    quoteEn:
+      'When rural women gain enterprise skills and cooperative support, the prosperity of entire villages rises.',
+  },
+  {
+    id: 'legal-volunteers-hub',
+    initials: 'ВК',
+    department: 'volunteers',
+    sortOrder: 8,
+    photoUrl: '',
+    contactEmail: 'ngo.chashmaihayot.tj@gmail.com',
+    contactPhone: '+992 92 835 55 22',
+    nameRu: 'Корпус юристов-консультантов и волонтёров',
+    nameTj: 'Ҳайати ҳуқуқшиносон ва волонтёрон',
+    nameEn: 'Legal Aid & Volunteer Corps',
+    roleRu: 'Общественные приёмные · Молодёжные наставники Access',
+    roleTj: 'Қабулгоҳҳои ҷамъиятӣ · Роҳбаладҳои барномаи Access',
+    roleEn: 'Community Legal Clinics · Youth & Access Mentors',
+    bioRu:
+      'Мобильная сеть юристов, психологов, преподавателей English Access и обученных волонтёров, работающих в 18+ городах и районах Согдийской и Хатлонской областей. Проводят выездные правовые приёмные, школы демократии и тренинги по профилактике торговли людьми.',
+    bioTj:
+      'Шабакаи сайёри ҳуқуқшиносон, равоншиносон, омӯзгорони English Access ва волонтёрони омодашуда дар зиёда аз 18 шаҳру ноҳияи вилоятҳои Суғд ва Хатлон.',
+    bioEn:
+      'Field network of legal counselors, psychologists, English Access educators, and trained volunteers operating across 18+ cities and districts in Sughd and Khatlon regions.',
+    quoteRu:
+      'Волонтёрство и взаимопомощь — живая энергия, благодаря которой помощь доходит до самых отдалённых горных районов.',
+    quoteTj:
+      'Волонтёрӣ ва ҳамдастӣ нерӯи зиндаест, ки тавассути он кӯмак ба дурдасттарин навоҳии кӯҳистон мерасад.',
+    quoteEn:
+      'Volunteering and solidarity carry our legal and educational outreach into the most remote mountain communities.',
   },
 ];
 

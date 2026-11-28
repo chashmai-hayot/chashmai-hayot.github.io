@@ -36,13 +36,37 @@ export interface ProjectItem {
   results: Record<Language, string[]>;
 }
 
-export interface TeamMember {
+export type TeamDepartment =
+  | 'leadership'
+  | 'legal'
+  | 'projects'
+  | 'finance'
+  | 'it'
+  | 'programs'
+  | 'volunteers';
+
+export interface TeamMemberItem {
   id: string;
+  nameRu: string;
+  nameTj: string;
+  nameEn: string;
+  roleRu: string;
+  roleTj: string;
+  roleEn: string;
+  department: TeamDepartment;
+  bioRu: string;
+  bioTj: string;
+  bioEn: string;
+  quoteRu: string;
+  quoteTj: string;
+  quoteEn: string;
+  contactEmail: string;
+  contactPhone: string;
+  photoUrl: string;
   initials: string;
-  name: Record<Language, string>;
-  role: Record<Language, string>;
-  bio: Record<Language, string>;
-  accentBg: string;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface PolicyDocument {

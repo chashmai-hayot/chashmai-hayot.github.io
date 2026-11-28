@@ -9,6 +9,7 @@
 6. Immutable fields (`id`, `authorUid`, `uid`, `createdAt`) cannot be modified on update; timestamps must equal `request.time`.
 7. `/settings/editor` stores only salted PBKDF2/SHA-256 verifier metadata (no plaintext passwords or PII) and can only be updated by verified admins after initial creation.
 8. `/partners/{partnerId}` is publicly readable and may only be created, updated, or deleted by verified admins or passcode-authenticated editor sessions (`sign_in_provider == 'anonymous'`).
+9. `/team/{memberId}` is publicly readable and may only be created, updated, or deleted by verified admins or passcode-authenticated editor sessions (`sign_in_provider == 'anonymous'`).
 
 ## 2. The "Dirty Dozen" Payloads
 1. Unauthenticated news creation (`authorUid: "anon"`).

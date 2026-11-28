@@ -22,6 +22,7 @@ import { ChatAssistant } from './components/ChatAssistant';
 import { Header } from './components/Header';
 import {
   AnnualReportModal,
+  ArchitectModal,
   ConfidentialReportModal,
   downloadAnnualReportSummary,
   LegalNoticeModal,
@@ -32,6 +33,7 @@ import {
 } from './components/Modals';
 import { PartnersMarquee } from './components/PartnersMarquee';
 import { ResilientImage } from './components/ResilientImage';
+import { TeamMemberModal, TeamSection } from './components/TeamSection';
 import { APP_CONFIG } from './config';
 import { useFirebase } from './contexts/FirebaseContext';
 import {
@@ -44,7 +46,6 @@ import {
   PUBLICATIONS,
   REGIONAL_HUBS,
   SIX_PARTY_SIGNATORIES,
-  TEAM_MEMBERS,
   TIMELINE_MILESTONES,
   WORK_DIRECTIONS,
 } from './data/ngoData';
@@ -52,9 +53,11 @@ import { TRANSLATIONS } from './data/translations';
 import {
   loadLocalNews,
   loadLocalPartners,
+  loadLocalTeamMembers,
   submitFeedback,
   subscribeToNews,
   subscribeToPartners,
+  subscribeToTeamMembers,
 } from './services/storageService';
 import type {
   AnnualReportItem,
@@ -65,6 +68,7 @@ import type {
   PartnerItem,
   PolicyDocument,
   ProjectItem,
+  TeamMemberItem,
 } from './types';
 
 export default function App() {
@@ -89,11 +93,13 @@ export default function App() {
     }
   });
 
-  // Dynamic news & partners state
+  // Dynamic news, partners & team state
   const [newsList, setNewsList] = useState<NewsArticle[]>(() => loadLocalNews());
   const [dataSource, setDataSource] = useState<'firestore' | 'supabase' | 'local'>('local');
   const [partnersList, setPartnersList] = useState<PartnerItem[]>(() => loadLocalPartners());
   const [partnersSource, setPartnersSource] = useState<'firestore' | 'local'>('local');
+  const [teamList, setTeamList] = useState<TeamMemberItem[]>(() => loadLocalTeamMembers());
+  const [teamSource, setTeamSource] = useState<'firestore' | 'local'>('local');
   const [newsCategory, setNewsCategory] = useState<'all' | NewsCategory>('all');
   const [newsQuery, setNewsQuery] = useState('');
 
@@ -106,9 +112,11 @@ export default function App() {
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null);
   const [selectedPolicy, setSelectedPolicy] = useState<PolicyDocument | null>(null);
   const [selectedReport, setSelectedReport] = useState<AnnualReportItem | null>(null);
+  const [selectedTeamMember, setSelectedTeamMember] = useState<TeamMemberItem | null>(null);
   const [whistleblowingOpen, setWhistleblowingOpen] = useState(false);
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
+  const [architectOpen, setArchitectOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
 
@@ -183,6 +191,15 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  // Subscribe to Firestore / local team members
+  useEffect(() => {
+    const unsub = subscribeToTeamMembers((items, source) => {
+      setTeamList(items);
+      setTeamSource(source);
+    });
+    return () => unsub();
+  }, []);
+
   const selectedHub = useMemo(
     () => REGIONAL_HUBS.find((h) => h.id === selectedHubId) || REGIONAL_HUBS[0],
     [selectedHubId]
@@ -212,6 +229,12 @@ export default function App() {
   const handlePartnersRefresh = () => {
     if (partnersSource === 'local') {
       setPartnersList(loadLocalPartners());
+    }
+  };
+
+  const handleTeamRefresh = () => {
+    if (teamSource === 'local') {
+      setTeamList(loadLocalTeamMembers());
     }
   };
 
@@ -455,42 +478,14 @@ export default function App() {
             </div>
 
             {/* Leadership & Expert Team */}
-            <div className="space-y-8">
-              <div className="max-w-2xl">
-                <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial mb-2">
-                  {t.about.teamTitle}
-                </h3>
-                <p className="text-sm sm:text-base text-slate-600">{t.about.teamSubtitle}</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {TEAM_MEMBERS.map((member) => (
-                  <div
-                    key={member.id}
-                    className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <div
-                        className={`w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 ${member.accentBg}`}
-                      >
-                        {member.initials}
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-base font-bold text-slate-900 leading-snug">
-                          {member.name[lang]}
-                        </h4>
-                        <p className="text-xs font-medium text-teal-800 mt-0.5">
-                          {member.role[lang]}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                      {member.bio[lang]}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <TeamSection
+              members={teamList}
+              lang={lang}
+              title={t.about.teamTitle}
+              subtitle={t.about.teamSubtitle}
+              dataSaver={dataSaver}
+              onSelectMember={setSelectedTeamMember}
+            />
           </div>
         </section>
 
@@ -1612,10 +1607,29 @@ export default function App() {
             </div>
           </div>
 
-          <div className="pt-6 border-t border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-            <span>{t.footer.copyright}</span>
+          <div className="pt-6 border-t border-slate-800 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+              <span>{t.footer.copyright}</span>
+              <button
+                type="button"
+                onClick={() => setArchitectOpen(true)}
+                className="group relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/70 backdrop-blur-md border border-emerald-400/35 hover:border-amber-300/65 text-slate-200 hover:text-white shadow-[0_0_20px_-6px_rgba(16,185,129,0.3)] hover:shadow-[0_0_26px_-4px_rgba(245,158,11,0.38)] transition-all duration-200 cursor-pointer"
+              >
+                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                </span>
+                <span className="text-[11px] sm:text-xs font-medium bg-gradient-to-r from-emerald-200 via-white to-amber-200 bg-clip-text text-transparent group-hover:from-emerald-100 group-hover:to-amber-100">
+                  {lang === 'tj'
+                    ? 'Меъмории рақамӣ ва зеҳни сунъӣ: Ҳасан Абдуллоев • Hasan Group'
+                    : lang === 'en'
+                      ? 'Digital Architecture & AI Engineering: Hasan Abdulloev • Hasan Group'
+                      : 'Цифровая архитектура и AI-интеграция: Хасан Абдуллоев • Hasan Group'}
+                </span>
+              </button>
+            </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <span className="text-slate-500">{t.a11y.footerLabel}</span>
               <button
                 type="button"
@@ -1678,6 +1692,11 @@ export default function App() {
         t={t}
         onClose={() => setSelectedReport(null)}
       />
+      <TeamMemberModal
+        member={selectedTeamMember}
+        lang={lang}
+        onClose={() => setSelectedTeamMember(null)}
+      />
       <ConfidentialReportModal
         open={whistleblowingOpen}
         t={t}
@@ -1689,6 +1708,11 @@ export default function App() {
         onClose={() => setPartnerModalOpen(false)}
       />
       <LegalNoticeModal kind={legalModal} lang={lang} onClose={() => setLegalModal(null)} />
+      <ArchitectModal
+        open={architectOpen}
+        lang={lang}
+        onClose={() => setArchitectOpen(false)}
+      />
 
       <AdminPanel
         open={adminOpen}
@@ -1697,9 +1721,11 @@ export default function App() {
         t={t}
         newsList={newsList}
         partnersList={partnersList}
+        teamList={teamList}
         dataSource={dataSource}
         onLocalRefresh={handleLocalRefresh}
         onPartnersRefresh={handlePartnersRefresh}
+        onTeamRefresh={handleTeamRefresh}
       />
 
       <ChatAssistant
