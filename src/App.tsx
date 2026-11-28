@@ -30,6 +30,7 @@ import {
   PolicyDocumentModal,
   ProjectDetailModal,
 } from './components/Modals';
+import { PartnersMarquee } from './components/PartnersMarquee';
 import { ResilientImage } from './components/ResilientImage';
 import { APP_CONFIG } from './config';
 import { useFirebase } from './contexts/FirebaseContext';
@@ -38,7 +39,6 @@ import {
   BUDGET_ALLOCATION,
   FAQ_ITEMS,
   NETWORKS_LIST,
-  PARTNERS_LIST,
   POLICY_DOCUMENTS,
   PROJECTS,
   PUBLICATIONS,
@@ -49,13 +49,20 @@ import {
   WORK_DIRECTIONS,
 } from './data/ngoData';
 import { TRANSLATIONS } from './data/translations';
-import { loadLocalNews, submitFeedback, subscribeToNews } from './services/storageService';
+import {
+  loadLocalNews,
+  loadLocalPartners,
+  submitFeedback,
+  subscribeToNews,
+  subscribeToPartners,
+} from './services/storageService';
 import type {
   AnnualReportItem,
   ChatActionLink,
   Language,
   NewsArticle,
   NewsCategory,
+  PartnerItem,
   PolicyDocument,
   ProjectItem,
 } from './types';
@@ -82,9 +89,11 @@ export default function App() {
     }
   });
 
-  // Dynamic news state
+  // Dynamic news & partners state
   const [newsList, setNewsList] = useState<NewsArticle[]>(() => loadLocalNews());
   const [dataSource, setDataSource] = useState<'firestore' | 'supabase' | 'local'>('local');
+  const [partnersList, setPartnersList] = useState<PartnerItem[]>(() => loadLocalPartners());
+  const [partnersSource, setPartnersSource] = useState<'firestore' | 'local'>('local');
   const [newsCategory, setNewsCategory] = useState<'all' | NewsCategory>('all');
   const [newsQuery, setNewsQuery] = useState('');
 
@@ -165,6 +174,15 @@ export default function App() {
     return () => unsub();
   }, [hasCloudEditorAccess]);
 
+  // Subscribe to Firestore / local partners
+  useEffect(() => {
+    const unsub = subscribeToPartners((items, source) => {
+      setPartnersList(items);
+      setPartnersSource(source);
+    });
+    return () => unsub();
+  }, []);
+
   const selectedHub = useMemo(
     () => REGIONAL_HUBS.find((h) => h.id === selectedHubId) || REGIONAL_HUBS[0],
     [selectedHubId]
@@ -188,6 +206,12 @@ export default function App() {
   const handleLocalRefresh = () => {
     if (dataSource === 'local') {
       setNewsList(loadLocalNews());
+    }
+  };
+
+  const handlePartnersRefresh = () => {
+    if (partnersSource === 'local') {
+      setPartnersList(loadLocalPartners());
     }
   };
 
@@ -1130,16 +1154,7 @@ export default function App() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-              {PARTNERS_LIST.map((partner) => (
-                <div
-                  key={partner}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-4 flex items-center justify-center text-center text-xs sm:text-sm font-semibold text-slate-800"
-                >
-                  {partner}
-                </div>
-              ))}
-            </div>
+            <PartnersMarquee partners={partnersList} lang={lang} dataSaver={dataSaver} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
@@ -1681,8 +1696,10 @@ export default function App() {
         lang={lang}
         t={t}
         newsList={newsList}
+        partnersList={partnersList}
         dataSource={dataSource}
         onLocalRefresh={handleLocalRefresh}
+        onPartnersRefresh={handlePartnersRefresh}
       />
 
       <ChatAssistant

@@ -169,6 +169,46 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "salt", "hash", "algorithm", "updatedAt"]
+    },
+    "Partner": {
+      "title": "Partner",
+      "description": "International donor, UN/OSCE agency, or institutional partner organization",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "nameRu": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "nameTj": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "shortCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "category": {
+          "type": "string",
+          "enum": ["international", "donor", "state", "civil_society"],
+          "maxLength": 24
+        },
+        "emblemKey": {
+          "type": "string",
+          "enum": [
+            "un", "iom", "osce", "undp", "eu", "usaid", "akf", "unifem",
+            "sughd_gov", "women_committee", "migration_service", "dca",
+            "sdf", "tiroz_fidokor", "custom"
+          ],
+          "maxLength": 32
+        },
+        "logoUrl": { "type": "string", "maxLength": 350000 },
+        "websiteUrl": { "type": "string", "maxLength": 300 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "nameRu", "nameTj", "nameEn", "shortCode",
+        "category", "emblemKey", "logoUrl", "websiteUrl",
+        "sortOrder", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -191,6 +231,10 @@
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/EditorSettings" },
       "description": "Shared team passcode hash configuration for editor portal login"
+    },
+    "/partners/{partnerId}": {
+      "schema": { "$ref": "#/entities/Partner" },
+      "description": "Publicly readable partner & donor organizations managed by admins and authenticated editors"
     }
   }
 }

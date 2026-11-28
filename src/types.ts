@@ -115,3 +115,36 @@ export interface ChatMessage {
   actionLinks?: ChatActionLink[];
   timestamp: string;
 }
+
+export type PartnerEmblemKey =
+  | 'un'
+  | 'iom'
+  | 'osce'
+  | 'undp'
+  | 'eu'
+  | 'usaid'
+  | 'akf'
+  | 'unifem'
+  | 'sughd_gov'
+  | 'women_committee'
+  | 'migration_service'
+  | 'dca'
+  | 'sdf'
+  | 'tiroz_fidokor'
+  | 'custom';
+
+export interface PartnerItem {
+  id: string;
+  nameRu: string;
+  nameTj: string;
+  nameEn: string;
+  shortCode: string;
+  category: 'international' | 'donor' | 'state' | 'civil_society';
+  emblemKey: PartnerEmblemKey;
+  logoUrl?: string;
+  websiteUrl?: string;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+

@@ -168,6 +168,7 @@ export interface Translations {
     seedCloudBtn: string;
     tabNews: string;
     tabFeedback: string;
+    tabPartners: string;
     modeCloud: string;
     modeDemo: string;
     copyRuBtn: string;
@@ -441,6 +442,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       seedCloudBtn: 'Загрузить стартовые новости в облако',
       tabNews: 'Новости',
       tabFeedback: 'Обращения и жалобы',
+      tabPartners: 'Партнёры',
       modeCloud: 'Синхронизация с облаком Firestore активна',
       modeDemo: 'Локальный режим (localStorage) — включите анонимный вход в Firebase Auth для облака',
       copyRuBtn: 'Заполнить пустые поля TJ / EN из RU',
@@ -723,6 +725,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       seedCloudBtn: 'Боргузории хабарҳои аввала ба абр',
       tabNews: 'Ахбор',
       tabFeedback: 'Муроҷиат ва шикоятҳо',
+      tabPartners: 'Шарикон',
       modeCloud: 'Ҳамоҳангсозӣ бо абри Firestore фаъол аст',
       modeDemo: 'Реҷаи маҳаллӣ (localStorage) — барои абр вуруди номаълумро дар Firebase фаъол созед',
       copyRuBtn: 'Пур кардани майдонҳои холии TJ / EN аз RU',
@@ -1005,6 +1008,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       seedCloudBtn: 'Sync Starter Stories to Cloud',
       tabNews: 'News Stories',
       tabFeedback: 'Inquiries & Reports',
+      tabPartners: 'Partners',
       modeCloud: 'Firestore cloud synchronization active',
       modeDemo: 'Local mode (localStorage) — enable Anonymous Auth in Firebase Console for cloud sync',
       copyRuBtn: 'Fill empty TJ / EN fields from RU',

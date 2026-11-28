@@ -147,6 +147,37 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPartner(data) {
+      return data.keys().hasAll([
+          'id', 'nameRu', 'nameTj', 'nameEn', 'shortCode',
+          'category', 'emblemKey', 'logoUrl', 'websiteUrl',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'nameRu', 'nameTj', 'nameEn', 'shortCode',
+          'category', 'emblemKey', 'logoUrl', 'websiteUrl',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.nameRu is string && data.nameRu.size() >= 2 && data.nameRu.size() <= 180 &&
+        data.nameTj is string && data.nameTj.size() >= 2 && data.nameTj.size() <= 180 &&
+        data.nameEn is string && data.nameEn.size() >= 2 && data.nameEn.size() <= 180 &&
+        data.shortCode is string && data.shortCode.size() >= 1 && data.shortCode.size() <= 24 &&
+        data.category is string && data.category.size() <= 24 &&
+        data.category in ['international', 'donor', 'state', 'civil_society'] &&
+        data.emblemKey is string && data.emblemKey.size() <= 32 &&
+        data.emblemKey in [
+          'un', 'iom', 'osce', 'undp', 'eu', 'usaid', 'akf', 'unifem',
+          'sughd_gov', 'women_committee', 'migration_service', 'dca',
+          'sdf', 'tiroz_fidokor', 'custom'
+        ] &&
+        data.logoUrl is string && data.logoUrl.size() <= 350000 &&
+        data.websiteUrl is string && data.websiteUrl.size() <= 300 &&
+        data.sortOrder is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Connection check document
     match /test/connection {
       allow get: if true;
@@ -227,6 +258,30 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['salt', 'hash', 'algorithm', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Publicly readable partner & donor organizations managed by admins and anonymous passcode editors
+    match /partners/{partnerId} {
+      allow get: if isValidId(partnerId);
+      allow list: if resource.data.sortOrder is number;
+      allow create: if isEditorOrAdmin() &&
+        isValidId(partnerId) &&
+        isValidPartner(incoming()) &&
+        incoming().id == partnerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEditorOrAdmin() &&
+        isValidId(partnerId) &&
+        isValidPartner(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'nameRu', 'nameTj', 'nameEn', 'shortCode',
+          'category', 'emblemKey', 'logoUrl', 'websiteUrl',
+          'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isEditorOrAdmin() && isValidId(partnerId);
     }
 
     // User profiles (PII isolated to owner & admin)

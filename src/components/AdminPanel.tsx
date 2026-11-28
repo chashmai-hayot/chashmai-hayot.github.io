@@ -6,6 +6,7 @@ import {
   Cloud,
   Download,
   Edit3,
+  ExternalLink,
   Globe,
   HardDrive,
   Image as ImageIcon,
@@ -23,15 +24,26 @@ import type { Translations } from '../data/translations';
 import {
   compressImageFile,
   deleteNewsArticle,
+  deletePartnerItem,
   fetchTeamPasscodeConfig,
+  processPartnerLogoFile,
   saveLocalNews,
   saveNewsArticle,
+  savePartnerItem,
   saveTeamPasscodeConfig,
   seedCloudNews,
   subscribeToFeedback,
   updateFeedbackStatus,
 } from '../services/storageService';
-import type { FeedbackSubmission, Language, NewsArticle, NewsCategory } from '../types';
+import type {
+  FeedbackSubmission,
+  Language,
+  NewsArticle,
+  NewsCategory,
+  PartnerEmblemKey,
+  PartnerItem,
+} from '../types';
+import { PartnerLogo } from './PartnerEmblems';
 import { ResilientImage } from './ResilientImage';
 
 interface AdminPanelProps {
@@ -40,8 +52,10 @@ interface AdminPanelProps {
   lang: Language;
   t: Translations;
   newsList: NewsArticle[];
+  partnersList: PartnerItem[];
   dataSource: 'firestore' | 'supabase' | 'local';
   onLocalRefresh: () => void;
+  onPartnersRefresh: () => void;
 }
 
 const LOCAL_PASSCODE_KEY = 'chashmai_hayot_local_editor_hash_v1';
@@ -136,14 +150,54 @@ const EMPTY_FORM = {
   published: true,
 };
 
+const EMPTY_PARTNER_FORM = {
+  id: '',
+  nameRu: '',
+  nameTj: '',
+  nameEn: '',
+  shortCode: '',
+  category: 'international' as PartnerItem['category'],
+  emblemKey: 'custom' as PartnerEmblemKey,
+  logoUrl: '',
+  websiteUrl: '',
+  sortOrder: 99,
+};
+
+const PARTNER_EMBLEM_OPTIONS: Array<{ value: PartnerEmblemKey; label: string }> = [
+  { value: 'custom', label: 'Загруженный логотип / Монограмма' },
+  { value: 'un', label: 'ООН / UN (Оливковый венок и глобус)' },
+  { value: 'iom', label: 'МОМ / IOM (Гуманитарный глобус)' },
+  { value: 'osce', label: 'ОБСЕ / OSCE (Векторная эмблема)' },
+  { value: 'undp', label: 'ПРООН / UNDP (Геральдический знак)' },
+  { value: 'eu', label: 'ЕС / EU (Венок из 12 звёзд)' },
+  { value: 'usaid', label: 'USAID / Посольство США' },
+  { value: 'akf', label: 'АКФ / Aga Khan Foundation' },
+  { value: 'unifem', label: 'ООН-Женщины / UNIFEM' },
+  { value: 'sughd_gov', label: 'Государственный орган / Хукумат' },
+  { value: 'women_committee', label: 'Комитет по делам женщин' },
+  { value: 'migration_service', label: 'Миграционная служба' },
+  { value: 'dca', label: 'DCA Central Asia' },
+  { value: 'sdf', label: 'Фонд устойчивого развития (SDF)' },
+  { value: 'tiroz_fidokor', label: 'НПО / Гражданская сеть' },
+];
+
+const PARTNER_CATEGORY_OPTIONS: Array<{ value: PartnerItem['category']; label: string }> = [
+  { value: 'international', label: 'Международная организация (UN / OSCE / IOM)' },
+  { value: 'donor', label: 'Донор / Фонд развития' },
+  { value: 'state', label: 'Государственный партнёр' },
+  { value: 'civil_society', label: 'НПО / Гражданское общество' },
+];
+
 export function AdminPanel({
   open,
   onClose,
   lang,
   t,
   newsList,
+  partnersList,
   dataSource,
   onLocalRefresh,
+  onPartnersRefresh,
 }: AdminPanelProps) {
   const {
     user,
@@ -173,7 +227,7 @@ export function AdminPanel({
   const [showRotatePasscode, setShowRotatePasscode] = useState(false);
   const [newTeamPasscode, setNewTeamPasscode] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'news' | 'feedback'>('news');
+  const [activeTab, setActiveTab] = useState<'news' | 'partners' | 'feedback'>('news');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -183,8 +237,15 @@ export function AdminPanel({
   const [guideOpen, setGuideOpen] = useState(true);
   const [feedbackList, setFeedbackList] = useState<FeedbackSubmission[]>([]);
 
+  // Partners editor state
+  const [showPartnerForm, setShowPartnerForm] = useState(false);
+  const [editingPartnerId, setEditingPartnerId] = useState<string | null>(null);
+  const [partnerForm, setPartnerForm] = useState(EMPTY_PARTNER_FORM);
+  const [partnerSaving, setPartnerSaving] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const jsonImportRef = useRef<HTMLInputElement | null>(null);
+  const partnerLogoInputRef = useRef<HTMLInputElement | null>(null);
 
   const hasEditorAccess = hasCloudEditorAccess || localSessionUnlocked;
   const activeVerifier = cloudVerifier || localVerifier;
@@ -360,6 +421,8 @@ export function AdminPanel({
     setLocalSessionUnlocked(false);
     setShowForm(false);
     setEditingId(null);
+    setShowPartnerForm(false);
+    setEditingPartnerId(null);
     setStatusBanner(null);
   };
 
@@ -512,8 +575,95 @@ export function AdminPanel({
     }
   };
 
+  const openNewPartnerForm = () => {
+    setEditingPartnerId(null);
+    setPartnerForm({
+      ...EMPTY_PARTNER_FORM,
+      id: `partner-${Date.now()}`,
+      sortOrder: partnersList.length + 1,
+    });
+    setShowPartnerForm(true);
+    setStatusBanner(null);
+  };
+
+  const openEditPartnerForm = (item: PartnerItem) => {
+    setEditingPartnerId(item.id);
+    setPartnerForm({
+      id: item.id,
+      nameRu: item.nameRu,
+      nameTj: item.nameTj,
+      nameEn: item.nameEn,
+      shortCode: item.shortCode,
+      category: item.category,
+      emblemKey: item.emblemKey,
+      logoUrl: item.logoUrl || '',
+      websiteUrl: item.websiteUrl || '',
+      sortOrder: item.sortOrder,
+    });
+    setShowPartnerForm(true);
+    setStatusBanner(null);
+  };
+
+  const handlePartnerLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const processed = await processPartnerLogoFile(file);
+      setPartnerForm((prev) => ({
+        ...prev,
+        logoUrl: processed,
+        emblemKey: prev.emblemKey || 'custom',
+      }));
+      setStatusBanner('Логотип партнёра обработан и готов к сохранению.');
+    } catch (err) {
+      setStatusBanner(
+        err instanceof Error
+          ? err.message
+          : 'Не удалось обработать логотип. Используйте PNG, SVG или JPG.'
+      );
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleSavePartner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPartnerSaving(true);
+    setStatusBanner(null);
+    try {
+      const result = await savePartnerItem(partnerForm, hasCloudEditorAccess);
+      onPartnersRefresh();
+      setShowPartnerForm(false);
+      setEditingPartnerId(null);
+      setStatusBanner(
+        result.savedTo === 'firestore'
+          ? 'Партнёр сохранён в облаке Firestore и отображается на сайте.'
+          : 'Партнёр сохранён локально в этом браузере.'
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка сохранения партнёра.');
+    } finally {
+      setPartnerSaving(false);
+    }
+  };
+
+  const handleDeletePartner = async (id: string) => {
+    try {
+      const deletedFrom = await deletePartnerItem(id, hasCloudEditorAccess);
+      onPartnersRefresh();
+      setStatusBanner(
+        deletedFrom === 'firestore' ? 'Партнёр удалён из облака Firestore.' : 'Партнёр удалён.'
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка удаления партнёра.');
+    }
+  };
+
   const getLocalizedTitle = (item: NewsArticle) =>
     lang === 'tj' ? item.titleTj : lang === 'en' ? item.titleEn : item.titleRu;
+
+  const getLocalizedPartnerName = (item: PartnerItem) =>
+    lang === 'tj' ? item.nameTj : lang === 'en' ? item.nameEn : item.nameRu;
 
   return (
     <div
@@ -831,7 +981,7 @@ export function AdminPanel({
 
               {/* Sub-navigation + Actions */}
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+                <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
                   <button
                     type="button"
                     onClick={() => setActiveTab('news')}
@@ -840,6 +990,17 @@ export function AdminPanel({
                     }`}
                   >
                     {t.admin.tabNews} ({newsList.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('partners')}
+                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                      activeTab === 'partners'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {t.admin.tabPartners} ({partnersList.length})
                   </button>
                   <button
                     type="button"
@@ -901,6 +1062,17 @@ export function AdminPanel({
                       className="hidden"
                     />
                   </div>
+                )}
+
+                {activeTab === 'partners' && (
+                  <button
+                    type="button"
+                    onClick={openNewPartnerForm}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>+ Добавить партнёра</span>
+                  </button>
                 )}
               </div>
 
@@ -1199,6 +1371,301 @@ export function AdminPanel({
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Partners Form & List */}
+              {activeTab === 'partners' && (
+                <div className="space-y-5">
+                  {showPartnerForm && (
+                    <form
+                      onSubmit={handleSavePartner}
+                      className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                        <h3 className="text-base font-bold text-slate-900">
+                          {editingPartnerId ? 'Редактировать партнёра' : 'Добавить партнёра / донора'}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowPartnerForm(false);
+                            setEditingPartnerId(null);
+                          }}
+                          className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+                        >
+                          Закрыть
+                        </button>
+                      </div>
+
+                      {/* Logo Preview & Upload */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center p-4 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="sm:col-span-3 flex flex-col items-center justify-center bg-white border border-slate-200 rounded-xl p-4 gap-2">
+                          <PartnerLogo
+                            emblemKey={partnerForm.emblemKey}
+                            logoUrl={partnerForm.logoUrl}
+                            shortCode={partnerForm.shortCode || 'LOGO'}
+                            name={partnerForm.nameRu || 'Партнёр'}
+                            active
+                          />
+                          <span className="text-[11px] font-mono text-slate-500">Превью логотипа</span>
+                        </div>
+
+                        <div className="sm:col-span-9 space-y-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => partnerLogoInputRef.current?.click()}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                            >
+                              <ImageIcon className="w-3.5 h-3.5" />
+                              <span>Загрузить логотип (PNG / SVG / JPG)</span>
+                            </button>
+                            {partnerForm.logoUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setPartnerForm((p) => ({ ...p, logoUrl: '' }))}
+                                className="px-3 py-2 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer"
+                              >
+                                Убрать файл
+                              </button>
+                            )}
+                            <input
+                              ref={partnerLogoInputRef}
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                              onChange={handlePartnerLogoUpload}
+                              className="hidden"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Векторная эмблема (если файл не загружен)
+                              </label>
+                              <select
+                                value={partnerForm.emblemKey}
+                                onChange={(e) =>
+                                  setPartnerForm((p) => ({
+                                    ...p,
+                                    emblemKey: e.target.value as PartnerEmblemKey,
+                                  }))
+                                }
+                                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                              >
+                                {PARTNER_EMBLEM_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Или прямая ссылка (URL) на логотип
+                              </label>
+                              <input
+                                type="text"
+                                value={partnerForm.logoUrl}
+                                onChange={(e) =>
+                                  setPartnerForm((p) => ({ ...p, logoUrl: e.target.value }))
+                                }
+                                placeholder="https://.../logo.svg"
+                                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Название (RU) *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            minLength={2}
+                            maxLength={180}
+                            value={partnerForm.nameRu}
+                            onChange={(e) =>
+                              setPartnerForm((p) => ({ ...p, nameRu: e.target.value }))
+                            }
+                            placeholder="Например: ЮНИСЕФ Таджикистан"
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Название (TJ)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={180}
+                            value={partnerForm.nameTj}
+                            onChange={(e) =>
+                              setPartnerForm((p) => ({ ...p, nameTj: e.target.value }))
+                            }
+                            placeholder="Худкор аз RU пур мешавад"
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Название (EN)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={180}
+                            value={partnerForm.nameEn}
+                            onChange={(e) =>
+                              setPartnerForm((p) => ({ ...p, nameEn: e.target.value }))
+                            }
+                            placeholder="Auto-filled from RU if empty"
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Короткий код / Аббревиатура *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            maxLength={24}
+                            value={partnerForm.shortCode}
+                            onChange={(e) =>
+                              setPartnerForm((p) => ({ ...p, shortCode: e.target.value }))
+                            }
+                            placeholder="UNICEF / USAID / EU"
+                            className="w-full px-3 py-2 text-sm font-mono uppercase border border-slate-300 rounded-lg"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Категория партнёра
+                          </label>
+                          <select
+                            value={partnerForm.category}
+                            onChange={(e) =>
+                              setPartnerForm((p) => ({
+                                ...p,
+                                category: e.target.value as PartnerItem['category'],
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          >
+                            {PARTNER_CATEGORY_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Официальный сайт (ссылка)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={300}
+                            value={partnerForm.websiteUrl}
+                            onChange={(e) =>
+                              setPartnerForm((p) => ({ ...p, websiteUrl: e.target.value }))
+                            }
+                            placeholder="https://www.unicef.org"
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowPartnerForm(false);
+                            setEditingPartnerId(null);
+                          }}
+                          className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                        >
+                          {t.admin.cancelBtn}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={partnerSaving}
+                          className="px-5 py-2.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                        >
+                          {partnerSaving ? 'Сохранение...' : 'Сохранить партнёра'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className="space-y-3">
+                    {partnersList.map((partner) => (
+                      <div
+                        key={partner.id}
+                        className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 shrink-0">
+                            <PartnerLogo
+                              emblemKey={partner.emblemKey}
+                              logoUrl={partner.logoUrl}
+                              shortCode={partner.shortCode}
+                              name={getLocalizedPartnerName(partner)}
+                              active
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-xs font-mono font-semibold text-teal-800 flex flex-wrap items-center gap-2">
+                              <span>{partner.shortCode}</span>
+                              {partner.websiteUrl && (
+                                <a
+                                  href={partner.websiteUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-slate-500 hover:text-teal-800 font-sans font-normal underline"
+                                >
+                                  <span>{partner.websiteUrl.replace(/^https?:\/\//, '')}</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
+                            <h4 className="text-sm font-bold text-slate-900 truncate">
+                              {getLocalizedPartnerName(partner)}
+                            </h4>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditPartnerForm(partner)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Редактировать</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeletePartner(partner.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Удалить</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

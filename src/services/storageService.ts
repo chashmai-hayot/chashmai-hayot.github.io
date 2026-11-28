@@ -13,14 +13,44 @@ import {
   where,
 } from 'firebase/firestore';
 import { APP_CONFIG } from '../config';
-import { INITIAL_SEED_NEWS } from '../data/ngoData';
+import { INITIAL_PARTNERS, INITIAL_SEED_NEWS } from '../data/ngoData';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
-import type { FeedbackSubmission, NewsArticle, NewsCategory } from '../types';
+import type {
+  FeedbackSubmission,
+  NewsArticle,
+  NewsCategory,
+  PartnerEmblemKey,
+  PartnerItem,
+} from '../types';
 
 const LOCAL_NEWS_KEY = 'chashmai_hayot_news_v1';
 const LOCAL_FEEDBACK_KEY = 'chashmai_hayot_feedback_v1';
+const LOCAL_PARTNERS_KEY = 'chashmai_hayot_partners_v1';
 
 const VALID_CATEGORIES: NewsCategory[] = ['projects', 'women_rights', 'migration', 'education', 'events'];
+const VALID_PARTNER_CATEGORIES: PartnerItem['category'][] = [
+  'international',
+  'donor',
+  'state',
+  'civil_society',
+];
+const VALID_EMBLEMS: PartnerEmblemKey[] = [
+  'un',
+  'iom',
+  'osce',
+  'undp',
+  'eu',
+  'usaid',
+  'akf',
+  'unifem',
+  'sughd_gov',
+  'women_committee',
+  'migration_service',
+  'dca',
+  'sdf',
+  'tiroz_fidokor',
+  'custom',
+];
 
 export function sanitizeId(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 120);
@@ -516,4 +546,244 @@ export function compressImageFile(file: File, maxWidth = 1000, quality = 0.72): 
     };
     reader.readAsDataURL(file);
   });
+}
+
+export function sanitizePartnerWebsiteUrl(raw?: string): string {
+  const trimmed = (raw || '').trim().slice(0, 300);
+  if (!trimmed) return '';
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+    return trimmed;
+  }
+  return `https://${trimmed}`.slice(0, 300);
+}
+
+export function processPartnerLogoFile(file: File): Promise<string> {
+  if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read SVG logo'));
+      reader.onload = () => {
+        const rawSvg = String(reader.result || '').trim();
+        if (!rawSvg.toLowerCase().includes('<svg')) {
+          reject(new Error('Invalid SVG file'));
+          return;
+        }
+        // Strip script tags and inline event handlers before encoding as data URI for <img>
+        const cleaned = rawSvg
+          .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+          .replace(/\son[a-z]+\s*=\s*(['"])[\s\S]*?\1/gi, '');
+        const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cleaned)}`;
+        if (encoded.length > 340000) {
+          reject(new Error('SVG file is too large (max ~250KB).'));
+          return;
+        }
+        resolve(encoded);
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  const preserveAlpha = file.type === 'image/png' || file.type === 'image/webp';
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read logo file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image format'));
+      img.onload = () => {
+        const maxDim = 420;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context unavailable'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = preserveAlpha
+          ? canvas.toDataURL('image/png')
+          : canvas.toDataURL('image/jpeg', 0.82);
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export function loadLocalPartners(): PartnerItem[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_PARTNERS_KEY);
+    if (!raw) {
+      localStorage.setItem(LOCAL_PARTNERS_KEY, JSON.stringify(INITIAL_PARTNERS));
+      return INITIAL_PARTNERS;
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return (parsed as PartnerItem[]).sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+    }
+  } catch {
+    // Fallback to starter partners
+  }
+  return INITIAL_PARTNERS;
+}
+
+export function saveLocalPartners(items: PartnerItem[]): void {
+  try {
+    localStorage.setItem(LOCAL_PARTNERS_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function normalizePartnerForBlueprint(
+  input: Partial<PartnerItem> & { id?: string },
+  fallbackSortOrder: number
+): Omit<PartnerItem, 'createdAt' | 'updatedAt'> {
+  const safeId = sanitizeId(input.id || `partner-${Date.now()}`);
+  const nameRu = (input.nameRu || input.nameTj || input.nameEn || 'Партнёр организации')
+    .trim()
+    .slice(0, 180);
+  const nameTj = (input.nameTj || nameRu).trim().slice(0, 180);
+  const nameEn = (input.nameEn || nameRu).trim().slice(0, 180);
+  const shortCode = (input.shortCode || nameEn.slice(0, 10) || 'PARTNER')
+    .trim()
+    .toUpperCase()
+    .slice(0, 24);
+  const category: PartnerItem['category'] = VALID_PARTNER_CATEGORIES.includes(
+    input.category as PartnerItem['category']
+  )
+    ? (input.category as PartnerItem['category'])
+    : 'international';
+  const emblemKey: PartnerEmblemKey = VALID_EMBLEMS.includes(input.emblemKey as PartnerEmblemKey)
+    ? (input.emblemKey as PartnerEmblemKey)
+    : 'custom';
+  const logoUrl = (input.logoUrl || '').slice(0, 350000);
+  const websiteUrl = sanitizePartnerWebsiteUrl(input.websiteUrl);
+
+  return {
+    id: safeId,
+    nameRu: nameRu.length >= 2 ? nameRu : `${nameRu} ..`,
+    nameTj: nameTj.length >= 2 ? nameTj : `${nameTj} ..`,
+    nameEn: nameEn.length >= 2 ? nameEn : `${nameEn} ..`,
+    shortCode: shortCode || 'PARTNER',
+    category,
+    emblemKey,
+    logoUrl,
+    websiteUrl,
+    sortOrder: typeof input.sortOrder === 'number' ? input.sortOrder : fallbackSortOrder,
+  };
+}
+
+export function subscribeToPartners(
+  onData: (partners: PartnerItem[], source: 'firestore' | 'local') => void
+): () => void {
+  const partnersRef = collection(db, 'partners');
+  const q = query(partnersRef, orderBy('sortOrder', 'asc'));
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      if (snapshot.empty) {
+        onData(loadLocalPartners(), 'local');
+        return;
+      }
+      const list = snapshot.docs.map((docSnap) => docSnap.data() as PartnerItem);
+      saveLocalPartners(list);
+      onData(list, 'firestore');
+    },
+    (error) => {
+      console.warn('Firestore partners listener fallback to local cache:', error.message);
+      onData(loadLocalPartners(), 'local');
+    }
+  );
+}
+
+async function ensureStarterPartnersSeededInFirestore(baseList: PartnerItem[]): Promise<void> {
+  const existingSnap = await getDocs(collection(db, 'partners'));
+  if (!existingSnap.empty) return;
+
+  for (let i = 0; i < baseList.length; i += 1) {
+    const normalized = normalizePartnerForBlueprint(baseList[i], i + 1);
+    await setDoc(doc(db, 'partners', normalized.id), {
+      ...normalized,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+}
+
+export async function savePartnerItem(
+  partnerInput: Partial<PartnerItem> & { id?: string },
+  isCloudEditor: boolean
+): Promise<{ savedTo: 'firestore' | 'local'; partner: PartnerItem }> {
+  const currentLocal = loadLocalPartners();
+  const normalized = normalizePartnerForBlueprint(partnerInput, currentLocal.length + 1);
+
+  const existsLocally = currentLocal.some((item) => item.id === normalized.id);
+  const updatedLocal = existsLocally
+    ? currentLocal.map((item) => (item.id === normalized.id ? normalized : item))
+    : [...currentLocal, normalized];
+  saveLocalPartners(updatedLocal);
+
+  if (isCloudEditor && auth.currentUser) {
+    const docPath = `partners/${normalized.id}`;
+    try {
+      await ensureStarterPartnersSeededInFirestore(currentLocal);
+      const docRef = doc(db, 'partners', normalized.id);
+      const existingDoc = await getDoc(docRef);
+      if (existingDoc.exists()) {
+        await updateDoc(docRef, {
+          nameRu: normalized.nameRu,
+          nameTj: normalized.nameTj,
+          nameEn: normalized.nameEn,
+          shortCode: normalized.shortCode,
+          category: normalized.category,
+          emblemKey: normalized.emblemKey,
+          logoUrl: normalized.logoUrl || '',
+          websiteUrl: normalized.websiteUrl || '',
+          sortOrder: normalized.sortOrder,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(docRef, {
+          ...normalized,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return { savedTo: 'firestore', partner: normalized };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, docPath);
+    }
+  }
+
+  return { savedTo: 'local', partner: normalized };
+}
+
+export async function deletePartnerItem(
+  id: string,
+  isCloudEditor: boolean
+): Promise<'firestore' | 'local'> {
+  const safeId = sanitizeId(id);
+  const currentLocal = loadLocalPartners();
+  const filtered = currentLocal.filter((item) => item.id !== safeId);
+  saveLocalPartners(filtered);
+
+  if (isCloudEditor && auth.currentUser) {
+    const path = `partners/${safeId}`;
+    try {
+      await ensureStarterPartnersSeededInFirestore(currentLocal);
+      await deleteDoc(doc(db, 'partners', safeId));
+      return 'firestore';
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  }
+
+  return 'local';
 }

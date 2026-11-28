@@ -74,3 +74,45 @@ html.data-saver *::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* Infinite Partner & Donor Marquee */
+@keyframes partners-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.partners-marquee-viewport {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 7%,
+    #000 93%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 7%,
+    #000 93%,
+    transparent 100%
+  );
+}
+
+.partners-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: partners-marquee-scroll 48s linear infinite;
+}
+
+.partners-marquee-viewport:hover .partners-marquee-track,
+.partners-marquee-viewport:focus-within .partners-marquee-track,
+.partners-marquee-track[data-paused="true"] {
+  animation-play-state: paused;
+}
+
