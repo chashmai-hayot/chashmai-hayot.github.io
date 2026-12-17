@@ -23,9 +23,12 @@ export interface NewsArticle {
   updatedAt?: unknown;
 }
 
+export type ThematicDirection = 'protection' | 'education' | 'family' | 'community';
+
 export interface ProjectItem {
   id: string;
   status: 'active' | 'completed';
+  direction: ThematicDirection;
   period: string;
   imageUrl?: string;
   donor: Record<Language, string>;
@@ -203,6 +206,7 @@ export interface DistrictReachItem {
   count: number;
   color: string;
   label: Record<Language, string>;
+  program?: Record<Language, string>;
 }
 
 export interface SiteConfigData {

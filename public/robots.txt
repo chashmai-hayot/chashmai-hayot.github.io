@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Disallow private editor deep links
+Disallow: /*?admin=true*
+
+Host: https://chashmai-hayot.github.io
+Sitemap: https://chashmai-hayot.github.io/sitemap.xml

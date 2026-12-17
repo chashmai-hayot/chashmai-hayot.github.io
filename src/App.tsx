@@ -44,13 +44,22 @@ import {
   HeroGirih3D,
   ParallaxLayer,
   ScrollReveal,
+  TajikistanMountains3D,
   TiltCard3D,
 } from './components/Motion3D';
 import { PartnersMarquee } from './components/PartnersMarquee';
 import { ResilientImage } from './components/ResilientImage';
-import { GirehLattice, SuzaniRibbon, TajikStarMark } from './components/TajikMotifs';
+import { SughdInteractiveMap } from './components/SughdInteractiveMap';
+import {
+  AtlasOrnamentDivider,
+  GirehLattice,
+  SuzaniCornerMedallions,
+  SuzaniRibbon,
+  TajikStarMark,
+} from './components/TajikMotifs';
 import { TeamMemberModal, TeamSection } from './components/TeamSection';
 import { TransparencyCharts } from './components/TransparencyCharts';
+import { syncSeoMetadata } from './utils/seoManager';
 import { APP_CONFIG } from './config';
 import { useFirebase } from './contexts/FirebaseContext';
 import {
@@ -88,18 +97,47 @@ import type {
   ChatActionLink,
   Language,
   NewsArticle,
-  NewsCategory,
   PartnerItem,
   PolicyDocument,
   ProjectItem,
   SiteConfigData,
   TeamMemberItem,
+  ThematicDirection,
 } from './types';
+
+function resolveInitialLanguage(): Language {
+  try {
+    const param = new URLSearchParams(window.location.search).get('lang');
+    if (param === 'tj' || param === 'ru' || param === 'en') {
+      return param;
+    }
+  } catch {
+    // Ignore query parse error
+  }
+  return APP_CONFIG.DEFAULT_LANGUAGE;
+}
+
+function resolveNewsDirection(item: NewsArticle): ThematicDirection {
+  if (item.category === 'education') return 'education';
+  const idLower = item.id.toLowerCase();
+  const textLower = `${item.titleRu} ${item.titleEn}`.toLowerCase();
+  if (
+    idLower.includes('kuhsor') ||
+    textLower.includes('кооператив') ||
+    item.category === 'events'
+  ) {
+    return 'community';
+  }
+  if (item.category === 'women_rights' || idLower.includes('koshonai')) {
+    return 'family';
+  }
+  return 'protection';
+}
 
 export default function App() {
   const { user, hasCloudEditorAccess, signInWithGoogle, signOutUser } = useFirebase();
 
-  const [lang, setLang] = useState<Language>(APP_CONFIG.DEFAULT_LANGUAGE);
+  const [lang, setLang] = useState<Language>(() => resolveInitialLanguage());
   const t = TRANSLATIONS[lang];
 
   // Accessibility & Data Saver modes persisted in localStorage
@@ -130,11 +168,12 @@ export default function App() {
   );
   const [certificatesSource, setCertificatesSource] = useState<'firestore' | 'local'>('local');
   const [siteConfig, setSiteConfig] = useState<SiteConfigData>(() => loadLocalSiteConfig());
-  const [newsCategory, setNewsCategory] = useState<'all' | NewsCategory>('all');
+  const [newsDirection, setNewsDirection] = useState<'all' | ThematicDirection>('all');
   const [newsQuery, setNewsQuery] = useState('');
 
   // Project filter & Regional Geography state
   const [projectFilter, setProjectFilter] = useState<'all' | 'active' | 'completed'>('all');
+  const [projectDirection, setProjectDirection] = useState<'all' | ThematicDirection>('all');
   const [selectedHubId, setSelectedHubId] = useState<string>(REGIONAL_HUBS[0].id);
 
   // Modals & drawers
@@ -192,6 +231,11 @@ export default function App() {
     const timer = window.setTimeout(() => setLangTransition(false), 340);
     return () => window.clearTimeout(timer);
   }, [lang, dataSaver]);
+
+  // Synchronize multilingual SEO meta tags & Schema.org JSON-LD graph
+  useEffect(() => {
+    syncSeoMetadata(lang, siteConfig);
+  }, [lang, siteConfig]);
 
   // Apply WCAG High Contrast & Data Saver classes on <html>
   useEffect(() => {
@@ -261,10 +305,49 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  const selectedHub = useMemo(
-    () => REGIONAL_HUBS.find((h) => h.id === selectedHubId) || REGIONAL_HUBS[0],
-    [selectedHubId]
-  );
+  const selectedHub = useMemo(() => {
+    const baseHub = REGIONAL_HUBS.find((h) => h.id === selectedHubId);
+    const cfgItem = siteConfig.districtDistribution?.find((d) => d.id === selectedHubId);
+    if (baseHub) {
+      return {
+        ...baseHub,
+        liveCount: cfgItem?.count,
+        liveProgram: cfgItem?.program?.[lang] || baseHub.focus[lang],
+        liveName: cfgItem?.label?.[lang] || baseHub.name[lang],
+      };
+    }
+    if (cfgItem) {
+      return {
+        id: cfgItem.id,
+        name: cfgItem.label,
+        role: {
+          ru: 'Программный район',
+          tj: 'Минтақаи барномавӣ',
+          en: 'Program District',
+        },
+        focus: cfgItem.program || {
+          ru: t.geography.subtitle,
+          tj: t.geography.subtitle,
+          en: t.geography.subtitle,
+        },
+        addressOrDesk: siteConfig.contactAddress,
+        hotline: siteConfig.contactPhone1,
+        region: 'sughd' as const,
+        mapX: 50,
+        mapY: 50,
+        liveCount: cfgItem.count,
+        liveProgram: cfgItem.program?.[lang] || '',
+        liveName: cfgItem.label[lang],
+      };
+    }
+    const fallback = REGIONAL_HUBS[0];
+    return {
+      ...fallback,
+      liveCount: siteConfig.districtDistribution?.[0]?.count,
+      liveProgram: fallback.focus[lang],
+      liveName: fallback.name[lang],
+    };
+  }, [selectedHubId, siteConfig, lang, t.geography.subtitle]);
 
   const handleAssistantAction = (action: ChatActionLink['action']) => {
     const scrollBehavior = dataSaver ? 'auto' : 'smooth';
@@ -310,15 +393,20 @@ export default function App() {
   };
 
   const filteredProjects = useMemo(() => {
-    if (projectFilter === 'all') return PROJECTS;
-    return PROJECTS.filter((p) => p.status === projectFilter);
-  }, [projectFilter]);
+    return PROJECTS.filter((p) => {
+      if (projectFilter !== 'all' && p.status !== projectFilter) return false;
+      if (projectDirection !== 'all' && p.direction !== projectDirection) return false;
+      return true;
+    });
+  }, [projectFilter, projectDirection]);
 
   const filteredNews = useMemo(() => {
     const q = newsQuery.trim().toLowerCase();
     return newsList
       .filter((item) => item.published !== false || hasCloudEditorAccess)
-      .filter((item) => (newsCategory === 'all' ? true : item.category === newsCategory))
+      .filter((item) =>
+        newsDirection === 'all' ? true : resolveNewsDirection(item) === newsDirection
+      )
       .filter((item) => {
         if (!q) return true;
         const title =
@@ -327,7 +415,7 @@ export default function App() {
           lang === 'tj' ? item.excerptTj : lang === 'en' ? item.excerptEn : item.excerptRu;
         return title.toLowerCase().includes(q) || excerpt.toLowerCase().includes(q);
       });
-  }, [newsList, newsCategory, newsQuery, lang, hasCloudEditorAccess]);
+  }, [newsList, newsDirection, newsQuery, lang, hasCloudEditorAccess]);
 
   const handleFeedbackSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -393,6 +481,7 @@ export default function App() {
           >
             <GirehLattice tone="ivory" className="opacity-75" />
           </ParallaxLayer>
+          <TajikistanMountains3D tone="ivory" disabled={dataSaver} className="z-0 opacity-95" />
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-16 lg:pb-18">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
@@ -456,7 +545,8 @@ export default function App() {
                       className="w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-[1.03]"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/20 to-transparent" />
-                    <p className="absolute bottom-4 left-5 right-5 text-xs sm:text-sm font-medium text-white leading-snug">
+                    <SuzaniCornerMedallions />
+                    <p className="relative z-10 absolute bottom-4 left-5 right-5 text-xs sm:text-sm font-medium text-white leading-snug">
                       {t.hero.imageCaption}
                     </p>
                   </div>
@@ -512,7 +602,7 @@ export default function App() {
                   <div className="aspect-[4/3] w-full overflow-hidden">
                     <ResilientImage
                       src="./src/assets/images/about_khujand_courtyard_1795893772648.jpg"
-                      alt="Худжанд · ОО Чашмаи Хаёт"
+                      alt={`${t.brandName} · ${t.about.title}`}
                       fallbackTitle={t.brandName}
                       className="w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-[1.03]"
                     />
@@ -541,6 +631,8 @@ export default function App() {
                 </div>
               </ScrollReveal>
             </div>
+
+            <AtlasOrnamentDivider />
 
             {/* 6 Core Directions */}
             <div className="space-y-8">
@@ -621,6 +713,8 @@ export default function App() {
               </div>
             </div>
 
+            <AtlasOrnamentDivider />
+
             {/* Leadership & Expert Team */}
             <TeamSection
               members={teamList}
@@ -636,103 +730,143 @@ export default function App() {
         {/* 3. PROJECTS & PROGRAMS + ENGLISH ACCESS CALL */}
         <section id="projects" className="py-16 lg:py-24 bg-white border-b border-stone-200/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-              <div className="max-w-2xl space-y-2">
-                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
-                  <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
-                  <span>{t.projects.eyebrow}</span>
+            <div className="flex flex-col gap-6">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                <div className="max-w-2xl space-y-2">
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                    <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
+                    <span>{t.projects.eyebrow}</span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 font-editorial">
+                    {t.projects.title}
+                  </h2>
+                  <p className="text-sm sm:text-base text-stone-600">{t.projects.subtitle}</p>
                 </div>
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 font-editorial">
-                  {t.projects.title}
-                </h2>
-                <p className="text-sm sm:text-base text-stone-600">{t.projects.subtitle}</p>
+
+                {/* Status Filter Tabs */}
+                <div className="inline-flex items-center p-1 bg-[#F3EDE2] rounded-xl border border-stone-200/80 self-start">
+                  {(
+                    [
+                      ['all', t.projects.filterAll],
+                      ['active', t.projects.filterActive],
+                      ['completed', t.projects.filterCompleted],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setProjectFilter(key)}
+                      className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        projectFilter === key
+                          ? 'bg-[#0D5C54] text-white shadow-xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Filter Tabs */}
-              <div className="inline-flex items-center p-1 bg-[#F3EDE2] rounded-xl border border-stone-200/80 self-start">
-                {(
-                  [
-                    ['all', t.projects.filterAll],
-                    ['active', t.projects.filterActive],
-                    ['completed', t.projects.filterCompleted],
-                  ] as const
-                ).map(([key, label]) => (
+              {/* Unified Animated Direction Filter Bar */}
+              <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#FAF7F2] border border-stone-200/80 rounded-xl w-fit">
+                <button
+                  type="button"
+                  onClick={() => setProjectDirection('all')}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    projectDirection === 'all'
+                      ? 'bg-[#0D5C54] text-white shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900 hover:bg-white/70'
+                  }`}
+                >
+                  {t.directionsFilter.all}
+                </button>
+                {(Object.keys(t.directionsFilter.items) as ThematicDirection[]).map((dirKey) => (
                   <button
-                    key={key}
+                    key={dirKey}
                     type="button"
-                    onClick={() => setProjectFilter(key)}
-                    className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      projectFilter === key
+                    onClick={() => setProjectDirection(dirKey)}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                      projectDirection === dirKey
                         ? 'bg-[#0D5C54] text-white shadow-xs'
-                        : 'text-stone-600 hover:text-stone-900'
+                        : 'text-stone-600 hover:text-stone-900 hover:bg-white/70'
                     }`}
                   >
-                    {label}
+                    {t.directionsFilter.items[dirKey]}
                   </button>
                 ))}
               </div>
             </div>
 
             {/* Projects Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredProjects.map((project, idx) => (
-                <ScrollReveal
-                  key={project.id}
-                  delayMs={idx * 65}
-                  disabled={dataSaver}
-                  className="flex"
-                >
-                  <TiltCard3D
-                    glowTone="emerald"
-                    disabled={dataSaver}
-                    className="w-full group bg-[#FAF7F2] border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/60"
+            {filteredProjects.length === 0 ? (
+              <div className="bg-[#FAF7F2] border border-stone-200 rounded-2xl p-10 text-center text-sm text-stone-500">
+                {t.news.emptyState}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredProjects.map((project, idx) => (
+                  <div
+                    key={`${projectFilter}-${projectDirection}-${project.id}`}
+                    style={!dataSaver ? { animationDelay: `${idx * 45}ms` } : undefined}
+                    className={`flex ${dataSaver ? '' : 'animate-filter-item'}`}
                   >
-                    <div>
-                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3EDE2]">
-                        <ResilientImage
-                          src={project.imageUrl || ''}
-                          alt={project.title[lang]}
-                          fallbackTitle={project.title[lang]}
-                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                        />
-                      </div>
-                      <div className="p-6 space-y-3">
-                        <div className="text-xs text-stone-500 flex flex-wrap items-center gap-2">
-                          <span
-                            className={`font-semibold ${
-                              project.status === 'active' ? 'text-[#0D5C54]' : 'text-stone-600'
-                            }`}
-                          >
-                            {project.status === 'active'
-                              ? t.projects.statusActive
-                              : t.projects.statusCompleted}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">{project.period}</span>
+                    <TiltCard3D
+                      glowTone="emerald"
+                      disabled={dataSaver}
+                      className="w-full group bg-[#FAF7F2] border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/60"
+                    >
+                      <div>
+                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3EDE2] relative">
+                          <ResilientImage
+                            src={project.imageUrl || ''}
+                            alt={project.title[lang]}
+                            fallbackTitle={project.title[lang]}
+                            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                          />
                         </div>
-                        <h3 className="text-lg font-bold text-stone-900 font-editorial leading-snug group-hover:text-[#0D5C54] transition-colors">
-                          {project.title[lang]}
-                        </h3>
-                        <p className="text-sm text-stone-600 leading-relaxed">
-                          {project.summary[lang]}
-                        </p>
+                        <div className="p-6 space-y-3">
+                          <div className="text-xs text-stone-500 flex flex-wrap items-center gap-2">
+                            <span
+                              className={`font-semibold ${
+                                project.status === 'active' ? 'text-[#0D5C54]' : 'text-stone-600'
+                              }`}
+                            >
+                              {project.status === 'active'
+                                ? t.projects.statusActive
+                                : t.projects.statusCompleted}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#9E2A2B] font-medium">
+                              {t.directionsFilter.items[project.direction]}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">{project.period}</span>
+                          </div>
+                          <h3 className="text-lg font-bold text-stone-900 font-editorial leading-snug group-hover:text-[#0D5C54] transition-colors">
+                            {project.title[lang]}
+                          </h3>
+                          <p className="text-sm text-stone-600 leading-relaxed">
+                            {project.summary[lang]}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="px-6 pb-6 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProject(project)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] cursor-pointer"
-                      >
-                        <span>{t.projects.detailsBtn}</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
-                      </button>
-                    </div>
-                  </TiltCard3D>
-                </ScrollReveal>
-              ))}
-            </div>
+                      <div className="px-6 pb-6 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProject(project)}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] cursor-pointer"
+                        >
+                          <span>{t.projects.detailsBtn}</span>
+                          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                        </button>
+                      </div>
+                    </TiltCard3D>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Featured Announcement: English Access Scholarship 2026–2028 */}
             <ScrollReveal disabled={dataSaver}>
@@ -745,6 +879,7 @@ export default function App() {
                 >
                   <GirehLattice className="opacity-35" />
                 </ParallaxLayer>
+                <TajikistanMountains3D tone="dark" disabled={dataSaver} className="opacity-60" />
 
                 <div className="relative p-6 sm:p-10 space-y-6">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/15 pb-6">
@@ -824,27 +959,31 @@ export default function App() {
               </div>
             </div>
 
-            {/* Category Filter Bar */}
-            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#F3EDE2] border border-stone-200/70 rounded-xl w-fit">
+            {/* Unified Animated Direction Filter Bar */}
+            <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#F3EDE2] border border-stone-200/70 rounded-xl w-fit">
               <button
                 type="button"
-                onClick={() => setNewsCategory('all')}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  newsCategory === 'all' ? 'bg-[#0D5C54] text-white shadow-xs' : 'text-stone-600'
+                onClick={() => setNewsDirection('all')}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  newsDirection === 'all'
+                    ? 'bg-[#0D5C54] text-white shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-white/60'
                 }`}
               >
-                {t.news.allCategories}
+                {t.directionsFilter.all}
               </button>
-              {(Object.keys(t.news.categories) as NewsCategory[]).map((cat) => (
+              {(Object.keys(t.directionsFilter.items) as ThematicDirection[]).map((dirKey) => (
                 <button
-                  key={cat}
+                  key={dirKey}
                   type="button"
-                  onClick={() => setNewsCategory(cat)}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    newsCategory === cat ? 'bg-[#0D5C54] text-white shadow-xs' : 'text-stone-600'
+                  onClick={() => setNewsDirection(dirKey)}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    newsDirection === dirKey
+                      ? 'bg-[#0D5C54] text-white shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900 hover:bg-white/60'
                   }`}
                 >
-                  {t.news.categories[cat]}
+                  {t.directionsFilter.items[dirKey]}
                 </button>
               ))}
             </div>
@@ -856,11 +995,10 @@ export default function App() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {filteredNews.map((item, idx) => (
-                  <ScrollReveal
-                    key={item.id}
-                    delayMs={idx * 70}
-                    disabled={dataSaver}
-                    className="flex"
+                  <div
+                    key={`${newsDirection}-${item.id}`}
+                    style={!dataSaver ? { animationDelay: `${idx * 45}ms` } : undefined}
+                    className={`flex ${dataSaver ? '' : 'animate-filter-item'}`}
                   >
                     <TiltCard3D
                       glowTone="gold"
@@ -906,7 +1044,7 @@ export default function App() {
                         </div>
                       </article>
                     </TiltCard3D>
-                  </ScrollReveal>
+                  </div>
                 ))}
               </div>
             )}
@@ -1300,96 +1438,21 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Interactive Schematic Map */}
+              {/* Interactive Sughd & Khatlon Vector Map */}
               <div className="lg:col-span-6 bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
-                <div className="text-sm font-bold text-stone-900">{t.geography.mapTitle}</div>
-
-                <div className="relative aspect-[5/4] w-full rounded-xl bg-[#FAF7F2] border border-stone-200/80 overflow-hidden">
-                  <svg
-                    viewBox="0 0 100 100"
-                    className="w-full h-full"
-                    role="img"
-                    aria-label={t.geography.mapTitle}
-                  >
-                    <path
-                      d="M12,48 L22,36 L34,30 L42,14 L58,10 L72,24 L67,34 L54,48 L28,53 Z"
-                      fill="#DCECE9"
-                      stroke="#0D5C54"
-                      strokeWidth="0.85"
-                    />
-                    <path
-                      d="M22,56 L58,52 L82,58 L86,82 L58,88 L26,86 Z"
-                      fill="#EFEAE0"
-                      stroke="#9C8F7C"
-                      strokeWidth="0.65"
-                      strokeDasharray="1.5 1.5"
-                    />
-                    <text x="16" y="21" fontSize="3.4" fill="#0D5C54" fontWeight="700">
-                      SUGHD · СОГД
-                    </text>
-                    <text x="58" y="68" fontSize="3.2" fill="#57534E" fontWeight="600">
-                      KHATLON · ХАТЛОН
-                    </text>
-
-                    {/* Regional Hub Interactive Pins */}
-                    {REGIONAL_HUBS.map((hub) => {
-                      const isSelected = hub.id === selectedHub.id;
-                      const pinColor = hub.isHeadquarters
-                        ? '#C48422'
-                        : hub.region === 'khatlon'
-                          ? '#1D3E6E'
-                          : '#0D5C54';
-                      return (
-                        <g
-                          key={hub.id}
-                          className="cursor-pointer"
-                          onClick={() => setSelectedHubId(hub.id)}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={hub.name[lang]}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setSelectedHubId(hub.id);
-                            }
-                          }}
-                        >
-                          {isSelected && (
-                            <circle
-                              cx={hub.mapX}
-                              cy={hub.mapY}
-                              r="5.2"
-                              fill={pinColor}
-                              fillOpacity="0.24"
-                            />
-                          )}
-                          <circle
-                            cx={hub.mapX}
-                            cy={hub.mapY}
-                            r={hub.isHeadquarters ? 3 : 2.3}
-                            fill={pinColor}
-                            stroke="#ffffff"
-                            strokeWidth="0.8"
-                          />
-                          {(hub.isHeadquarters || isSelected || hub.region === 'khatlon') && (
-                            <text
-                              x={hub.mapX + 3.6}
-                              y={hub.mapY + 1.1}
-                              fontSize="3"
-                              fill="#1C1917"
-                              fontWeight={isSelected ? '700' : '600'}
-                            >
-                              {hub.name[lang].split(' (')[0]}
-                            </text>
-                          )}
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </div>
+                <SughdInteractiveMap
+                  siteConfig={siteConfig}
+                  lang={lang}
+                  selectedHubId={selectedHubId}
+                  onSelectHubId={setSelectedHubId}
+                  beneficiariesUnit={t.geography.beneficiariesUnit}
+                  mapTitle={t.geography.mapTitle}
+                  hoverHint={t.geography.hoverHint}
+                  dataSaver={dataSaver}
+                />
 
                 {/* Map Legend */}
-                <div className="flex flex-wrap items-center gap-4 text-xs text-stone-600">
+                <div className="flex flex-wrap items-center gap-4 text-xs text-stone-600 pt-1">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#C48422]" />
                     <span>{t.geography.mapLegendHq}</span>
@@ -1408,14 +1471,24 @@ export default function App() {
               {/* Selected Hub Details + District Selector Grid */}
               <div className="lg:col-span-6 space-y-5">
                 <div className="bg-white border border-[#0D5C54]/30 rounded-2xl p-6 space-y-3 shadow-xs">
-                  <div className="text-xs font-semibold text-[#0D5C54]">
-                    {t.geography.selectedHubLabel} · {selectedHub.role[lang]}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-[#0D5C54]">
+                      {t.geography.selectedHubLabel} · {selectedHub.role[lang]}
+                    </div>
+                    {typeof selectedHub.liveCount === 'number' && (
+                      <span className="text-xs font-mono font-bold text-[#9E2A2B] tabular-nums">
+                        {selectedHub.liveCount.toLocaleString(
+                          lang === 'en' ? 'en-US' : 'ru-RU'
+                        )}{' '}
+                        {t.geography.beneficiariesUnit}
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-xl font-bold text-stone-900 font-editorial">
-                    {selectedHub.name[lang]}
+                    {selectedHub.liveName}
                   </h3>
                   <p className="text-sm text-stone-700 leading-relaxed">
-                    {selectedHub.focus[lang]}
+                    {selectedHub.liveProgram}
                   </p>
                   <div className="pt-3 border-t border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-stone-600">
                     <span>{selectedHub.addressOrDesk[lang]}</span>
@@ -1535,6 +1608,7 @@ export default function App() {
           >
             <GirehLattice className="opacity-35" />
           </ParallaxLayer>
+          <TajikistanMountains3D tone="dark" disabled={dataSaver} className="opacity-55" />
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <ScrollReveal disabled={dataSaver} className="lg:col-span-7 space-y-4">

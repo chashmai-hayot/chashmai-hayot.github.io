@@ -1304,17 +1304,29 @@ export function normalizeSiteConfigForBlueprint(
     Array.isArray(src.districtDistribution) && src.districtDistribution.length > 0
       ? src.districtDistribution
       : base.districtDistribution;
-  const districtDistribution: DistrictReachItem[] = districtsSource.slice(0, 14).map((item, idx) => ({
-    id: sanitizeId(item.id || `dist-${idx + 1}`).slice(0, 64),
-    count: Math.max(0, Math.round(Number(item.count) || 0)),
-    color: (item.color || '#0D5C54').trim().slice(0, 24),
-    label: normalizeLocalizedRecord(
-      item.label,
-      base.districtDistribution[idx % base.districtDistribution.length].label,
-      1,
-      160
-    ),
-  }));
+  const defaultDistrictProgram = {
+    ru: 'Правовая, психологическая и информационная поддержка семей в целевом районе.',
+    tj: 'Кӯмаки ҳуқуқӣ, равонӣ ва иттилоотӣ ба оилаҳо дар ноҳияи мақсаднок.',
+    en: 'Legal, psychosocial, and community outreach programs in this target district.',
+  };
+
+  const districtDistribution: DistrictReachItem[] = districtsSource.slice(0, 14).map((item, idx) => {
+    const matchedDefault =
+      base.districtDistribution.find((d) => d.id === item.id) ||
+      base.districtDistribution[idx % base.districtDistribution.length];
+    return {
+      id: sanitizeId(item.id || `dist-${idx + 1}`).slice(0, 64),
+      count: Math.max(0, Math.round(Number(item.count) || 0)),
+      color: (item.color || '#0D5C54').trim().slice(0, 24),
+      label: normalizeLocalizedRecord(item.label, matchedDefault.label, 1, 160),
+      program: normalizeLocalizedRecord(
+        item.program,
+        matchedDefault.program || defaultDistrictProgram,
+        2,
+        400
+      ),
+    };
+  });
 
   const pseaOfficers = normalizeLocalizedRecord(src.pseaOfficers, base.pseaOfficers, 2, 240);
   const pseaEmailRaw = (src.pseaEmail ?? base.pseaEmail).trim();

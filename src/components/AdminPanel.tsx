@@ -2944,7 +2944,7 @@ export function AdminPanel({
                   <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-sm font-bold text-slate-900">
-                        3. География по городам и районам (Горизонтальная диаграмма)
+                        3. География по городам и районам (Карта Согдийской области и диаграмма)
                       </h4>
                       {configDraft.districtDistribution.length < 14 && (
                         <button
@@ -2956,12 +2956,17 @@ export function AdminPanel({
                                 ...prev.districtDistribution,
                                 {
                                   id: `dist-${Date.now()}`,
-                                  count: 180,
+                                  count: 150,
                                   color: CHART_COLOR_PRESETS[prev.districtDistribution.length % CHART_COLOR_PRESETS.length],
                                   label: {
                                     ru: 'Новый район',
                                     tj: 'Ноҳияи нав',
                                     en: 'New District',
+                                  },
+                                  program: {
+                                    ru: 'Правовые и просветительские консультации для жителей района.',
+                                    tj: 'Машваратҳои ҳуқуқӣ ва маърифатӣ барои сокинони ноҳия.',
+                                    en: 'Legal aid and community outreach programs in this district.',
                                   },
                                 },
                               ],
@@ -3038,6 +3043,93 @@ export function AdminPanel({
                                     districtDistribution: prev.districtDistribution.map((item, i) =>
                                       i === idx
                                         ? { ...item, label: { ...item.label, en: e.target.value } }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Описание программы (RU)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={400}
+                                value={dist.program?.ru || ''}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            program: {
+                                              ru: e.target.value,
+                                              tj: item.program?.tj || '',
+                                              en: item.program?.en || '',
+                                            },
+                                          }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Тавсифи барнома (TJ)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={400}
+                                value={dist.program?.tj || ''}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            program: {
+                                              ru: item.program?.ru || '',
+                                              tj: e.target.value,
+                                              en: item.program?.en || '',
+                                            },
+                                          }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Program Focus (EN)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={400}
+                                value={dist.program?.en || ''}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            program: {
+                                              ru: item.program?.ru || '',
+                                              tj: item.program?.tj || '',
+                                              en: e.target.value,
+                                            },
+                                          }
                                         : item
                                     ),
                                   }))

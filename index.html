@@ -3,22 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ОО «Чашмаи Ҳаёт» — Защита прав, безопасная миграция и развитие сообществ</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>ОО «Чашмаи Ҳаёт» — Правовая защита, безопасная миграция и развитие сообществ (Худжанд)</title>
     <meta
       name="description"
-      content="Официальный портал ОО «Чашмаи Ҳаёт» (Таджикистан, с 1998 г.): бесплатная правовая помощь, защита прав женщин, безопасная миграция, отчётность и программы молодёжи."
+      content="Официальный портал ОО «Чашмаи Ҳаёт» (Таджикистан, с 1998 г.): бесплатная юридическая и психологическая помощь, защита прав женщин и детей, безопасная миграция, PSEA и программы молодёжи."
     />
-    <meta name="keywords" content="Чашмаи Ҳаёт, Chashmai Hayot, НПО Таджикистан, Худжанд, права женщин, безопасная миграция, бесплатная юридическая помощь, PSEA, GEP" />
+    <meta
+      name="keywords"
+      content="ОО Чашмаи Хаёт, Чашмаи Ҳаёт Худжанд, Chashmai Hayot NGO, НПО Согдийская область, гуманитарная помощь Таджикистан, защита прав женщин и детей Худжанд, безопасная миграция, бесплатная юридическая помощь, PSEA Tajikistan, МОМ, AKDN, FIDOKOR"
+    />
     <link rel="canonical" href="https://chashmai-hayot.github.io/" />
+    <link rel="alternate" hreflang="ru" href="https://chashmai-hayot.github.io/?lang=ru" />
+    <link rel="alternate" hreflang="tg" href="https://chashmai-hayot.github.io/?lang=tj" />
+    <link rel="alternate" hreflang="en" href="https://chashmai-hayot.github.io/?lang=en" />
+    <link rel="alternate" hreflang="x-default" href="https://chashmai-hayot.github.io/" />
 
     <!-- Open Graph / Telegram / WhatsApp / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ОО «Чашмаи Ҳаёт» · PO Chashmai Hayot" />
     <meta property="og:url" content="https://chashmai-hayot.github.io/" />
-    <meta property="og:title" content="ОО «Чашмаи Ҳаёт» — Защита прав женщин и устойчивое будущее" />
+    <meta property="og:title" content="ОО «Чашмаи Ҳаёт» — Защита прав женщин и устойчивое будущее в Таджикистане" />
     <meta
       property="og:description"
-      content="Неправительственная общественная организация в Таджикистане с 1998 года. Правовая и психологическая помощь, безопасная миграция, образование молодёжи и международная прозрачность."
+      content="Неправительственная общественная организация в Худжанде с 1998 года. Правовая и психологическая помощь, безопасная миграция, образование молодёжи и международная прозрачность (85/10/5)."
     />
     <meta
       property="og:image"
@@ -31,10 +39,10 @@
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="ОО «Чашмаи Ҳаёт» — PO Chashmai Hayot" />
+    <meta name="twitter:title" content="ОО «Чашмаи Ҳаёт» · PO Chashmai Hayot (Худжанд, Таджикистан)" />
     <meta
       name="twitter:description"
-      content="Защита прав женщин, безопасная миграция, противодействие торговле людьми и поддержка молодёжи в Таджикистане с 1998 года."
+      content="Защита прав женщин, безопасная миграция, противодействие торговле людьми и поддержка молодёжи в Согдийской области с 1998 года."
     />
     <meta
       name="twitter:image"
@@ -42,24 +50,102 @@
     />
 
     <!-- Institutional Schema.org Structured Data -->
-    <script type="application/ld+json">
+    <script id="chashmai-dynamic-jsonld" type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "NGO",
-        "name": "ОО «Чашмаи Ҳаёт» (PO Chashmai Hayot)",
-        "alternateName": "Ташкилоти ҷамъиятии «Чашмаи ҳаёт»",
-        "url": "https://chashmai-hayot.github.io/",
-        "foundingDate": "1998-05-19",
-        "email": "ngo.chashmaihayot.tj@gmail.com",
-        "telephone": "+992928253266",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "ул. Фирдоуси, 120/218",
-          "addressLocality": "Худжанд",
-          "addressRegion": "Согдийская область",
-          "addressCountry": "TJ"
-        },
-        "areaServed": "Tajikistan"
+        "@graph": [
+          {
+            "@type": "NGO",
+            "@id": "https://chashmai-hayot.github.io/#ngo",
+            "name": "ОО «Чашмаи Ҳаёт» (PO Chashmai Hayot)",
+            "alternateName": ["Ташкилоти ҷамъиятии «Чашмаи ҳаёт»", "PO Chashmai Hayot"],
+            "url": "https://chashmai-hayot.github.io/",
+            "logo": "https://chashmai-hayot.github.io/favicon.svg",
+            "foundingDate": "1998-05-19",
+            "email": "ngo.chashmaihayot.tj@gmail.com",
+            "telephone": "+992928253266",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "ул. Фирдоуси, 120/218",
+              "addressLocality": "Худжанд",
+              "addressRegion": "Согдийская область",
+              "postalCode": "735700",
+              "addressCountry": "TJ"
+            },
+            "areaServed": ["Sughd Region", "Khatlon Region", "Tajikistan"]
+          },
+          {
+            "@type": "LocalBusiness",
+            "@id": "https://chashmai-hayot.github.io/#office",
+            "name": "ОО «Чашмаи Ҳаёт» (PO Chashmai Hayot)",
+            "url": "https://chashmai-hayot.github.io/",
+            "image": "https://chashmai-hayot.github.io/src/assets/images/hero_community_meeting_1795893773186.jpg",
+            "telephone": "+992928253266",
+            "email": "ngo.chashmaihayot.tj@gmail.com",
+            "priceRange": "Free Humanitarian & Legal Aid",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "ул. Фирдоуси, 120/218",
+              "addressLocality": "Худжанд",
+              "addressRegion": "Согдийская область",
+              "postalCode": "735700",
+              "addressCountry": "TJ"
+            },
+            "geo": {
+              "@type": "GeoCoordinates",
+              "latitude": 40.2826,
+              "longitude": 69.6222
+            },
+            "openingHoursSpecification": [
+              {
+                "@type": "OpeningHoursSpecification",
+                "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+                "opens": "09:00",
+                "closes": "16:00"
+              },
+              {
+                "@type": "OpeningHoursSpecification",
+                "dayOfWeek": ["Saturday"],
+                "opens": "09:00",
+                "closes": "13:00"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://chashmai-hayot.github.io/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Сколько стоят юридические и психологические консультации?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Все базовые консультации юристов, психологов и приём обращений по вопросам защиты прав в рамках действующих программ предоставляются бесплатно и конфиденциально."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Как сообщить о нарушении стандартов PSEA или этики?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Вы можете отправить полностью анонимное обращение через защищённый канал доверия на сайте (кнопка «Сообщить конфиденциально»), написать на psea.chashmaihayot@gmail.com или позвонить на горячую линию +992 92 825 32 66."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://chashmai-hayot.github.io/#breadcrumbs",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Главная", "item": "https://chashmai-hayot.github.io/" },
+              { "@type": "ListItem", "position": 2, "name": "Об организации", "item": "https://chashmai-hayot.github.io/#about" },
+              { "@type": "ListItem", "position": 3, "name": "Проекты", "item": "https://chashmai-hayot.github.io/#projects" },
+              { "@type": "ListItem", "position": 4, "name": "Новости", "item": "https://chashmai-hayot.github.io/#news" },
+              { "@type": "ListItem", "position": 5, "name": "Прозрачность", "item": "https://chashmai-hayot.github.io/#documents" },
+              { "@type": "ListItem", "position": 6, "name": "Контакты", "item": "https://chashmai-hayot.github.io/#contacts" }
+            ]
+          }
+        ]
       }
     </script>
 

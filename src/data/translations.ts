@@ -1,4 +1,4 @@
-import type { Language, NewsCategory } from '../types';
+import type { Language, NewsCategory, ThematicDirection } from '../types';
 
 export interface Translations {
   brandName: string;
@@ -243,6 +243,10 @@ export interface Translations {
     subtitle: string;
     inspectBtn: string;
   };
+  directionsFilter: {
+    all: string;
+    items: Record<ThematicDirection, string>;
+  };
   geography: {
     eyebrow: string;
     title: string;
@@ -254,6 +258,8 @@ export interface Translations {
     selectedHubLabel: string;
     hotlineLabel: string;
     allDistrictsTitle: string;
+    beneficiariesUnit: string;
+    hoverHint: string;
   };
   a11y: {
     menuButton: string;
@@ -561,17 +567,28 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle: 'Подлинные свидетельства общественного доверия и многолетнего партнёрства с Сетью развития Ага Хана (AKDN), МОМ и гражданским обществом.',
       inspectBtn: 'Увеличить документ',
     },
+    directionsFilter: {
+      all: 'Все',
+      items: {
+        protection: 'Защита и PSEA',
+        education: 'Образование',
+        family: 'Поддержка семей',
+        community: 'Сообщество',
+      },
+    },
     geography: {
       eyebrow: 'География охвата',
-      title: 'Присутствие в Согдийской области и по всему Таджикистану',
+      title: 'Интерактивная карта Согдийской области и присутствие в Таджикистане',
       subtitle: 'Головной офис в Худжанде, выездные приёмные в ключевых районах Согдийской области и образовательные программы в Хатлонской области.',
-      mapTitle: 'Интерактивная карта приёмных и районов работы',
+      mapTitle: 'Интерактивная карта районов Согдийской области и программ охвата',
       mapLegendHq: 'Головной офис (Худжанд)',
-      mapLegendSughd: 'Приёмные в Согдийской области',
+      mapLegendSughd: 'Районы Согдийской области',
       mapLegendKhatlon: 'Программы в Хатлоне (Куляб / Ховалинг)',
       selectedHubLabel: 'Выбранный район',
       hotlineLabel: 'Горячая линия пункта:',
       allDistrictsTitle: 'Офисы, приёмные и контактные пункты',
+      beneficiariesUnit: 'бенефициаров',
+      hoverHint: 'Наведите или нажмите на район на карте для просмотра охвата и программ',
     },
     a11y: {
       menuButton: 'Доступность',
@@ -882,17 +899,28 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle: 'Ҳуҷҷатҳои аслии эътимоди ҷамъиятӣ ва шарикии бисёрсола бо Шабакаи рушди Оғохон (AKDN), СБМ ва ҷомеаи шаҳрвандӣ.',
       inspectBtn: 'Дидани ҳуҷҷат',
     },
+    directionsFilter: {
+      all: 'Ҳама',
+      items: {
+        protection: 'Ҳифз ва PSEA',
+        education: 'Маориф',
+        family: 'Дастгирии оилаҳо',
+        community: 'Ҷомеа',
+      },
+    },
     geography: {
       eyebrow: 'Ҷуғрофияи фаъолият',
-      title: 'Фарогирӣ дар вилояти Суғд ва саросари Тоҷикистон',
+      title: 'Харитаи интерактивии вилояти Суғд ва фаъолият дар Тоҷикистон',
       subtitle: 'Дафтари марказӣ дар Хуҷанд, қабулгоҳҳои сайёр дар ноҳияҳои Суғд ва барномаҳои маорифӣ дар вилояти Хатлон.',
-      mapTitle: 'Харитаи интерактивии қабулгоҳҳо ва минтақаҳо',
+      mapTitle: 'Харитаи интерактивии ноҳияҳои вилояти Суғд ва барномаҳо',
       mapLegendHq: 'Дафтари марказӣ (Хуҷанд)',
-      mapLegendSughd: 'Минтақаҳои вилояти Суғд',
+      mapLegendSughd: 'Ноҳияҳои вилояти Суғд',
       mapLegendKhatlon: 'Барномаҳо дар Хатлон (Кӯлоб / Ховалинг)',
       selectedHubLabel: 'Минтақаи интихобшуда',
       hotlineLabel: 'Хати доимии нуқта:',
       allDistrictsTitle: 'Дафтарҳо, қабулгоҳҳо ва нуқтаҳои алоқа',
+      beneficiariesUnit: 'баҳрагиранда',
+      hoverHint: 'Барои дидани фарогирӣ ва барномаҳо ба ноҳия пахш кунед',
     },
     a11y: {
       menuButton: 'Дастрасӣ',
@@ -1203,17 +1231,28 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle: 'Verified historical documentation of public certification and partnership with AKDN, IOM Tajikistan, and international civil society networks.',
       inspectBtn: 'Inspect Document',
     },
+    directionsFilter: {
+      all: 'All',
+      items: {
+        protection: 'Protection & PSEA',
+        education: 'Education',
+        family: 'Family Support',
+        community: 'Community',
+      },
+    },
     geography: {
       eyebrow: 'Geographic Reach',
-      title: 'Coverage Across Sughd Region & Tajikistan',
+      title: 'Interactive Sughd Region Map & Outreach Across Tajikistan',
       subtitle: 'Headquartered in Khujand with mobile legal clinics across Sughd districts and youth scholarship programs in Khatlon.',
-      mapTitle: 'Interactive Map of Reception Desks & Field Districts',
+      mapTitle: 'Interactive Sughd Region Districts & Program Coverage Map',
       mapLegendHq: 'Headquarters (Khujand)',
       mapLegendSughd: 'Sughd Outreach Districts',
       mapLegendKhatlon: 'Khatlon Programs (Kulob / Khovaling)',
       selectedHubLabel: 'Selected Location',
       hotlineLabel: 'Desk Hotline:',
       allDistrictsTitle: 'Field Offices, Reception Desks & Hotlines',
+      beneficiariesUnit: 'beneficiaries',
+      hoverHint: 'Hover or click any district on the map to view live beneficiary reach and programs',
     },
     a11y: {
       menuButton: 'Accessibility',

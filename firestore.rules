@@ -286,11 +286,12 @@ service cloud.firestore {
         data.districtDistribution.size() >= 1 && data.districtDistribution.size() <= 14 &&
         data.districtDistribution[0] is map &&
         data.districtDistribution[0].keys().hasAll(['id', 'count', 'color', 'label']) &&
-        data.districtDistribution[0].keys().hasOnly(['id', 'count', 'color', 'label']) &&
+        data.districtDistribution[0].keys().hasOnly(['id', 'count', 'color', 'label', 'program']) &&
         data.districtDistribution[0].id is string && data.districtDistribution[0].id.size() >= 1 && data.districtDistribution[0].id.size() <= 64 &&
         data.districtDistribution[0].count is number && data.districtDistribution[0].count >= 0 &&
         data.districtDistribution[0].color is string && data.districtDistribution[0].color.size() >= 4 && data.districtDistribution[0].color.size() <= 24 &&
         isValidLocalizedMap(data.districtDistribution[0].label, 1, 160) &&
+        (!('program' in data.districtDistribution[0]) || isValidLocalizedMap(data.districtDistribution[0].program, 2, 400)) &&
         isValidLocalizedMap(data.pseaOfficers, 2, 240) &&
         data.pseaEmail is string && data.pseaEmail.size() >= 3 && data.pseaEmail.size() <= 160 &&
         isValidLocalizedMap(data.pseaDropbox, 2, 300) &&

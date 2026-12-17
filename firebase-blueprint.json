@@ -366,6 +366,15 @@
                   "en": { "type": "string", "minLength": 1, "maxLength": 160 }
                 },
                 "required": ["ru", "tj", "en"]
+              },
+              "program": {
+                "type": "object",
+                "properties": {
+                  "ru": { "type": "string", "minLength": 2, "maxLength": 400 },
+                  "tj": { "type": "string", "minLength": 2, "maxLength": 400 },
+                  "en": { "type": "string", "minLength": 2, "maxLength": 400 }
+                },
+                "required": ["ru", "tj", "en"]
               }
             },
             "required": ["id", "count", "color", "label"]

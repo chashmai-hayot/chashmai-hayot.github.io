@@ -439,6 +439,7 @@ export const PROJECTS: ProjectItem[] = [
   {
     id: 'english-access-2026',
     status: 'active',
+    direction: 'education',
     period: '2026–2028',
     imageUrl: './src/assets/images/project_youth_access_1795893774429.jpg',
     donor: {
@@ -496,6 +497,7 @@ export const PROJECTS: ProjectItem[] = [
   {
     id: 'kuhsor-beekeeping',
     status: 'active',
+    direction: 'community',
     period: '2022–2027',
     imageUrl: './src/assets/images/project_women_beekeeping_1795893773924.jpg',
     donor: {
@@ -550,6 +552,7 @@ export const PROJECTS: ProjectItem[] = [
   {
     id: 'six-party-strategy',
     status: 'active',
+    direction: 'protection',
     period: '2023–2030',
     imageUrl: './src/assets/images/hero_community_meeting_1795893773186.jpg',
     donor: {
@@ -604,6 +607,7 @@ export const PROJECTS: ProjectItem[] = [
   {
     id: 'legal-clinic-1998',
     status: 'active',
+    direction: 'protection',
     period: '1998–2026',
     imageUrl: './src/assets/images/news_legal_clinic_1795893774849.jpg',
     donor: {
@@ -658,6 +662,7 @@ export const PROJECTS: ProjectItem[] = [
   {
     id: 'iom-migration-reintegration',
     status: 'completed',
+    direction: 'family',
     period: '2017–2024',
     imageUrl: './src/assets/images/news_safe_migration_1795893775466.jpg',
     donor: {
@@ -712,6 +717,7 @@ export const PROJECTS: ProjectItem[] = [
   {
     id: 'koshonai-saodat',
     status: 'completed',
+    direction: 'family',
     period: '2013–2021',
     donor: {
       ru: 'Комитет по делам женщин и семьи при Правительстве РТ · Партнёры',
@@ -1907,6 +1913,60 @@ export const REGIONAL_HUBS: RegionalHubItem[] = [
     hotline: '+992 92 117 99 91',
   },
   {
+    id: 'jabbor-rasulov',
+    mapX: 40,
+    mapY: 31,
+    region: 'sughd',
+    name: {
+      ru: 'р-н Джаббор Расулова',
+      tj: 'Ноҳияи Ҷаббор Расулов',
+      en: 'Jabbor Rasulov District',
+    },
+    role: {
+      ru: 'Центр защиты женщин-мигрантов и PSEA',
+      tj: 'Маркази ҳифзи занони муҳоҷир ва PSEA',
+      en: 'Migrant Women Protection & PSEA Point',
+    },
+    focus: {
+      ru: 'Защита уязвимых мигрантов с акцентом на расширение прав и возможностей женщин (совместно с МОМ) и бесплатные юридические консультации.',
+      tj: 'Ҳифзи муҳоҷирони осебпазир бо таваҷҷуҳ ба тавонмандсозии занон (бо СБМ) ва машваратҳои ройгони ҳуқуқӣ.',
+      en: 'Empowering vulnerable migrant women (IOM partner zone), civil documentation recovery, and free family legal aid.',
+    },
+    addressOrDesk: {
+      ru: 'Партнёрские джамоаты района Дж. Расулова',
+      tj: 'Ҷамоатҳои шарики ноҳияи Ҷ. Расулов',
+      en: 'District Partner Jamoat Reception',
+    },
+    hotline: '+992 92 825 32 66',
+  },
+  {
+    id: 'spitamen',
+    mapX: 30,
+    mapY: 28,
+    region: 'sughd',
+    name: {
+      ru: 'Спитаменский район',
+      tj: 'Ноҳияи Спитамен',
+      en: 'Spitamen District',
+    },
+    role: {
+      ru: 'Мобильная приёмная поддержки семей',
+      tj: 'Қабулгоҳи сайёри дастгирии оилаҳо',
+      en: 'Mobile Family & Legal Aid Clinic',
+    },
+    focus: {
+      ru: 'Правовая помощь семьям трудовых мигрантов, медиация семейных споров и тренинги по безопасной миграции.',
+      tj: 'Кӯмаки ҳуқуқӣ ба оилаҳои муҳоҷирон, миёнаравии баҳсҳои оилавӣ ва тренингҳои муҳоҷирати бехатар.',
+      en: 'Legal clinics for migrant households, family mediation, and pre-departure safe migration sessions.',
+    },
+    addressOrDesk: {
+      ru: 'Выездная группа в джамоатах Спитамена',
+      tj: 'Гурӯҳи сайёр дар ҷамоатҳои Спитамен',
+      en: 'Mobile Legal Team in Spitamen Jamoats',
+    },
+    hotline: '+992 92 117 99 91',
+  },
+  {
     id: 'asht',
     mapX: 54,
     mapY: 13,
@@ -2270,63 +2330,183 @@ export const DEFAULT_SITE_CONFIG: SiteConfigData = {
   ],
   districtDistribution: [
     {
-      id: 'khujand-ghafurov',
-      count: 680,
+      id: 'khujand-hq',
+      count: 450,
       color: '#0D5C54',
       label: {
-        ru: 'г. Худжанд и Б. Гафуровский р-н',
-        tj: 'ш. Хуҷанд ва н. Б. Ғафуров',
-        en: 'Khujand & B. Ghafurov District',
+        ru: 'г. Худжанд (Центр)',
+        tj: 'ш. Хуҷанд (Марказ)',
+        en: 'Khujand City (HQ)',
+      },
+      program: {
+        ru: 'Общественная приёмная, бесплатные юристы и психологи, горячая линия PSEA и центр Шестистороннего плана.',
+        tj: 'Қабулгоҳи ҷамъиятӣ, ҳуқуқшиносону равоншиносони ройгон, хати PSEA ва маркази Нақшаи шашҷониба.',
+        en: 'Walk-in legal & psychosocial clinic, PSEA hotline, and Six-Party coalition headquarters.',
       },
     },
     {
-      id: 'isfara-kanibadam-asht',
-      count: 460,
+      id: 'b-ghafurov',
+      count: 310,
       color: '#0F766E',
       label: {
-        ru: 'Исфара, Канибадам и Ашт',
-        tj: 'Исфара, Конибодом ва Ашт',
-        en: 'Isfara, Kanibadam & Asht',
+        ru: 'Б. Гафуровский р-н',
+        tj: 'Ноҳияи Б. Ғафуров',
+        en: 'B. Ghafurov District',
+      },
+      program: {
+        ru: 'Поддержка семей мигрантов, защита прав женщин и профилактика ВИЧ/ТБ в сельских джамоатах.',
+        tj: 'Дастгирии оилаҳои муҳоҷирон, ҳифзи ҳуқуқи занон ва пешгирии ВНМО/сил дар ҷамоатҳо.',
+        en: 'Migrant family support, women’s legal aid, and HIV/TB mobilization across rural jamoats.',
       },
     },
     {
-      id: 'istaravshan-panjakent',
-      count: 430,
+      id: 'istaravshan',
+      count: 240,
       color: '#C48422',
       label: {
-        ru: 'Истаравшан и Пенджикент',
-        tj: 'Истаравшан ва Панҷакент',
-        en: 'Istaravshan & Panjakent',
+        ru: 'г. Истаравшан',
+        tj: 'ш. Истаравшан',
+        en: 'Istaravshan City',
+      },
+      program: {
+        ru: 'Защита имущественных прав женщин, семейная медиация и реинтеграция возвращающихся мигрантов.',
+        tj: 'Ҳифзи ҳуқуқи молумулкии занон, миёнаравии оилавӣ ва реинтегратсияи муҳоҷирон.',
+        en: 'Women’s property advocacy, domestic mediation, and returning migrant reintegration.',
       },
     },
     {
       id: 'kulob-khovaling',
-      count: 410,
+      count: 230,
       color: '#1D3E6E',
       label: {
         ru: 'Куляб и Ховалинг (Хатлон)',
         tj: 'Кӯлоб ва Ховалинг (Хатлон)',
         en: 'Kulob & Khovaling (Khatlon)',
       },
-    },
-    {
-      id: 'mastchoh-ayni',
-      count: 340,
-      color: '#B45309',
-      label: {
-        ru: 'Горная Матча и Айнӣ',
-        tj: 'Мастчоҳи Кӯҳӣ ва Айнӣ',
-        en: 'Mountain Mastchoh & Ayni',
+      program: {
+        ru: 'Стипендиальная программа English Access (2026–2028) и лидерские клубы для школьников и педагогов.',
+        tj: 'Барномаи стипендиалии English Access (2026–2028) ва маҳфилҳои роҳбарӣ барои хонандагон.',
+        en: 'English Access Scholarship Program (2026–2028) and youth leadership clubs.',
       },
     },
     {
-      id: 'remote-mobile',
-      count: 240,
+      id: 'isfara',
+      count: 210,
+      color: '#147A70',
+      label: {
+        ru: 'г. Исфара',
+        tj: 'ш. Исфара',
+        en: 'Isfara City',
+      },
+      program: {
+        ru: 'Правовая грамотность молодёжи, безопасная миграция и документирование приграничных общин.',
+        tj: 'Маърифати ҳуқуқии ҷавонон, муҳоҷирати бехатар ва барқарории ҳуҷҷатҳо дар манотиқи наздисарҳадӣ.',
+        en: 'Youth civic literacy, safe migration guidance, and border-community documentation aid.',
+      },
+    },
+    {
+      id: 'panjakent',
+      count: 210,
+      color: '#D97706',
+      label: {
+        ru: 'г. Пенджикент',
+        tj: 'ш. Панҷакент',
+        en: 'Panjakent City',
+      },
+      program: {
+        ru: 'Опорный пункт Зеравшанской долины: противодействие торговле людьми и земельные права сельских женщин.',
+        tj: 'Нуқтаи такягоҳи Зарафшон: пешгирии хариду фурӯши одамон ва ҳуқуқи занон ба замин.',
+        en: 'Zeravshan Valley desk: counter-trafficking outreach and rural women’s land rights.',
+      },
+    },
+    {
+      id: 'kanibadam',
+      count: 190,
+      color: '#2563EB',
+      label: {
+        ru: 'г. Канибадам',
+        tj: 'ш. Конибодом',
+        en: 'Kanibadam City',
+      },
+      program: {
+        ru: 'Консультации по алиментам и программа укрепления молодых семей «Кошонаи саодат».',
+        tj: 'Машварат оид ба алимент ва барномаи таҳкими оилаҳои ҷавон «Кошонаи саодат».',
+        en: 'Child support legal aid and Koshonai Saodat young family protection workshops.',
+      },
+    },
+    {
+      id: 'mastchoh-mountain',
+      count: 180,
+      color: '#B45309',
+      label: {
+        ru: 'Горная Матча',
+        tj: 'Мастчоҳи Кӯҳӣ',
+        en: 'Mountain Mastchoh',
+      },
+      program: {
+        ru: 'Женский кооператив пчеловодов «Кухсор» (117 участниц) и развитие бренда «Матчинский мёд».',
+        tj: 'Кооперативи занонаи «Кӯҳсор» (117 зан) ва рушди бренди «Асали Мастчоҳ».',
+        en: '117-woman Kuhsor beekeeping cooperative and "Matcha Honey" rural enterprise.',
+      },
+    },
+    {
+      id: 'jabbor-rasulov',
+      count: 160,
+      color: '#0D9488',
+      label: {
+        ru: 'р-н Дж. Расулова',
+        tj: 'Н. Ҷаббор Расулов',
+        en: 'Jabbor Rasulov District',
+      },
+      program: {
+        ru: 'Партнёрская зона МОМ по защите прав женщин-мигрантов, PSEA-информированию и правовой помощи.',
+        tj: 'Минтақаи шарикии СБМ оид ба ҳифзи занони муҳоҷир, иттилоотонии PSEA ва кӯмаки ҳуқуқӣ.',
+        en: 'IOM-partnered safe migration, women’s empowerment, and PSEA safeguarding outreach.',
+      },
+    },
+    {
+      id: 'spitamen',
+      count: 140,
+      color: '#7C2D12',
+      label: {
+        ru: 'Спитаменский р-н',
+        tj: 'Ноҳияи Спитамен',
+        en: 'Spitamen District',
+      },
+      program: {
+        ru: 'Мобильные консультации для семей мигрантов, семейная медиация и предвыездная правовая подготовка.',
+        tj: 'Машваратҳои сайёр барои оилаҳои муҳоҷирон ва омодагии ҳуқуқии пеш аз сафар.',
+        en: 'Mobile clinics for migrant families, mediation, and pre-departure legal briefings.',
+      },
+    },
+    {
+      id: 'asht',
+      count: 130,
+      color: '#3730A3',
+      label: {
+        ru: 'Аштский р-н',
+        tj: 'Ноҳияи Ашт',
+        en: 'Asht District',
+      },
+      program: {
+        ru: 'Сельские сходы по безопасной миграции, адресная поддержка уязвимых домохозяйств и молодёжи.',
+        tj: 'Мулоқотҳои деҳотӣ оид ба муҳоҷирати бехатар ва дастгирии оилаҳои осебпазир.',
+        en: 'Village safe-migration briefings, vulnerable household aid, and youth trainings.',
+      },
+    },
+    {
+      id: 'ayni',
+      count: 110,
       color: '#9E2A2B',
       label: {
-        ru: 'Выездные джамоаты и онлайн-приём',
-        tj: 'Ҷамоатҳои дурдаст ва машварати онлайн',
-        en: 'Remote Jamoats & Hotline Clinics',
+        ru: 'Айнинский р-н',
+        tj: 'Ноҳияи Айнӣ',
+        en: 'Ayni District',
+      },
+      program: {
+        ru: 'Выездная медицинско-правовая поддержка, профилактика ВИЧ/ТБ и консультации в горных кишлаках.',
+        tj: 'Дастгирии тиббӣ-ҳуқуқӣ, пешгирии ВНМО/сил ва машварат дар деҳаҳои кӯҳӣ.',
+        en: 'Highland medical-legal clinics, HIV/TB prevention, and village advocacy.',
       },
     },
   ],

@@ -131,3 +131,97 @@ export function TajikStarMark({ className = 'w-4 h-4' }: { className?: string })
     </svg>
   );
 }
+
+/**
+ * Intricate Tajik Khan-Atlas (Абрбандӣ / Ikat) & Ganch-Carved Section Divider.
+ * Features signature wave-ikat zigzags anchored by centered 8-pointed Tajik star.
+ */
+export function AtlasOrnamentDivider({
+  className = '',
+  tone = 'light',
+}: {
+  className?: string;
+  tone?: 'light' | 'dark';
+}) {
+  const patternId = useId();
+  const lineTone = tone === 'dark' ? 'rgba(245, 193, 92, 0.28)' : 'rgba(13, 92, 84, 0.22)';
+  const accentEmerald = tone === 'dark' ? '#2DD4BF' : '#0D5C54';
+  const accentGold = tone === 'dark' ? '#F5C15C' : '#C48422';
+  const accentPomegranate = tone === 'dark' ? '#FB7185' : '#9E2A2B';
+  const accentLapis = tone === 'dark' ? '#60A5FA' : '#1D3E6E';
+
+  return (
+    <div
+      className={`relative w-full py-2 flex items-center justify-center overflow-hidden select-none ${className}`}
+      aria-hidden="true"
+    >
+      <svg className="w-full h-5 block" viewBox="0 0 1200 20" preserveAspectRatio="none" fill="none">
+        <defs>
+          <pattern id={patternId} width="80" height="20" patternUnits="userSpaceOnUse">
+            <path
+              d="M0 10 L10 3 L20 10 L30 17 L40 10 L50 3 L60 10 L70 17 L80 10"
+              stroke={accentEmerald}
+              strokeOpacity="0.35"
+              strokeWidth="1.2"
+              fill="none"
+            />
+            <path
+              d="M0 10 L10 17 L20 10 L30 3 L40 10 L50 17 L60 10 L70 3 L80 10"
+              stroke={accentGold}
+              strokeOpacity="0.45"
+              strokeWidth="1"
+              fill="none"
+            />
+            {/* Signature Abrbandi ikat lozenge */}
+            <polygon points="20,6 24,10 20,14 16,10" fill={accentPomegranate} fillOpacity="0.42" />
+            <polygon points="60,6 64,10 60,14 56,10" fill={accentLapis} fillOpacity="0.38" />
+            <circle cx="40" cy="10" r="1.6" fill={accentGold} fillOpacity="0.85" />
+          </pattern>
+        </defs>
+        <line x1="0" y1="10" x2="1200" y2="10" stroke={lineTone} strokeWidth="0.75" />
+        <rect x="0" y="0" width="1200" height="20" fill={`url(#${patternId})`} />
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Volumetric 3D-inspired Tajik Suzani Corner Medallions for showcase frames.
+ */
+export function SuzaniCornerMedallions({ className = '' }: { className?: string }) {
+  return (
+    <div className={`pointer-events-none select-none absolute inset-0 overflow-hidden ${className}`} aria-hidden="true">
+      {/* Top-left gold & emerald ganch rosette */}
+      <svg
+        viewBox="0 0 64 64"
+        className="absolute top-2.5 left-2.5 w-8 h-8 opacity-75 drop-shadow-xs"
+        fill="none"
+      >
+        <path
+          d="M4 30 V10 C4 6.686 6.686 4 10 4 H30"
+          stroke="#F5C15C"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <circle cx="13" cy="13" r="4.5" stroke="#F5C15C" strokeWidth="1.1" fill="#0D5C54" fillOpacity="0.35" />
+        <circle cx="13" cy="13" r="1.6" fill="#F5C15C" />
+      </svg>
+
+      {/* Bottom-right matching rosette */}
+      <svg
+        viewBox="0 0 64 64"
+        className="absolute bottom-2.5 right-2.5 w-8 h-8 opacity-75 drop-shadow-xs rotate-180"
+        fill="none"
+      >
+        <path
+          d="M4 30 V10 C4 6.686 6.686 4 10 4 H30"
+          stroke="#F5C15C"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <circle cx="13" cy="13" r="4.5" stroke="#F5C15C" strokeWidth="1.1" fill="#9E2A2B" fillOpacity="0.35" />
+        <circle cx="13" cy="13" r="1.6" fill="#F5C15C" />
+      </svg>
+    </div>
+  );
+}
