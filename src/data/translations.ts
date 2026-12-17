@@ -140,6 +140,8 @@ export interface Translations {
     placeholder: string;
     send: string;
     sourcesLabel: string;
+    clearLabel: string;
+    typingLabel: string;
     suggestions: string[];
     greeting: string;
   };
@@ -448,18 +450,22 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       editorBtn: 'Панель редактора',
     },
     assistant: {
-      buttonLabel: 'Правовой помощник',
-      title: 'Информационный помощник «Чашмаи Ҳаёт»',
-      subtitle: 'Мгновенные консультации по миссии, правам женщин, миграции и программам на 3 языках',
-      placeholder: 'Задайте вопрос на таджикском, русском или английском...',
+      buttonLabel: 'Умный помощник',
+      title: 'Помощник ОО «Чашмаи Ҳаёт»',
+      subtitle: 'Отвечает на русском, таджикском и английском о проектах, помощи и PSEA',
+      placeholder: 'Спросите на таджикском, русском или английском...',
       send: 'Отправить',
-      sourcesLabel: 'Быстрые переходы:',
+      sourcesLabel: 'Быстрые действия:',
+      clearLabel: 'Очистить чат',
+      typingLabel: 'печатает...',
       suggestions: [
-        'Куда обратиться за бесплатной юридической помощью?',
-        'Памятка для безопасной миграции',
-        'Контакты горячей линии в Худжанде',
+        'О фонде',
+        'Наши проекты',
+        'Оценка МОМ и отчёты',
+        'Подать жалобу / PSEA',
+        'Контакты',
       ],
-      greeting: 'Ассалому алайкум! Я информационный помощник ОО «Чашмаи Ҳаёт». Отвечаю мгновенно на русском, таджикском и английском языках: подскажу пошагово, как получить бесплатную юридическую помощь, подготовиться к безопасной миграции, подать конфиденциальную жалобу PSEA или вступить в программу English Access.',
+      greeting: 'Ассалому алайкум! Я умный помощник ОО «Чашмаи Ҳаёт». Отвечу на вопросы о миссии, проектах в Согдийской области, оценке МОМ (7/8), сертификатах и конфиденциальной помощи.',
     },
     admin: {
       title: 'Панель редактора новостей и обращений',
@@ -780,18 +786,22 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       editorBtn: 'Панели муҳаррир',
     },
     assistant: {
-      buttonLabel: 'Ёвари ҳуқуқӣ',
-      title: 'Ёвари иттилоотии «Чашмаи Ҳаёт»',
-      subtitle: 'Маслиҳати фаврӣ оид ба кӯмаки ҳуқуқӣ, муҳоҷират ва барномаҳо бо 3 забон',
-      placeholder: 'Саволи худро бо забони тоҷикӣ, русӣ ё англисӣ нависед...',
+      buttonLabel: 'Ёвари ҳушманд',
+      title: 'Ёвари ТҶ «Чашмаи Ҳаёт»',
+      subtitle: 'Бо тоҷикӣ (кириллӣ ва лотинӣ), русӣ ва англисӣ посух медиҳад',
+      placeholder: 'Бо тоҷикӣ, русӣ ё англисӣ пурсед...',
       send: 'Фиристодан',
-      sourcesLabel: 'Гузаришҳои фаврӣ:',
+      sourcesLabel: 'Амалҳои фаврӣ:',
+      clearLabel: 'Тоза кардани чат',
+      typingLabel: 'менависад...',
       suggestions: [
-        'Барои кӯмаки ройгони ҳуқуқӣ ба куҷо муроҷиат кунам?',
-        'Ёддошт барои муҳоҷирати бехатар',
-        'Тамос ва хати доимии дафтари Хуҷанд',
+        'Дар бораи фонд',
+        'Лоиҳаҳои мо',
+        'Арзёбии СБМ ва ҳисоботҳо',
+        'Шикояти махфӣ / PSEA',
+        'Тамос',
       ],
-      greeting: 'Ассалому алайкум! Ман ёвари иттилоотии ТҶ «Чашмаи Ҳаёт» ҳастам. Дарҳол бо забонҳои тоҷикӣ, русӣ ва англисӣ дар бораи кӯмаки ройгони ҳуқуқӣ, муҳоҷирати бехатар, шикояти махфии PSEA ва барномаи English Access маълумот медиҳам.',
+      greeting: 'Ассалому алайкум! Ман ёвари ҳушманди ТҶ «Чашмаи Ҳаёт» ҳастам. Оид ба рисолат, ноҳияҳои Суғд, арзёбии СБМ (7/8), сертификатҳо ва кӯмаки махфии PSEA маълумот медиҳам.',
     },
     admin: {
       title: 'Панели муҳаррири ахбор ва муроҷиатҳо',
@@ -1112,18 +1122,22 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       editorBtn: 'Editor Panel',
     },
     assistant: {
-      buttonLabel: 'Legal Assistant',
-      title: 'Chashmai Hayot Information Assistant',
-      subtitle: 'Instant step-by-step guidance on NGO services, women’s rights, and migration in 3 languages',
+      buttonLabel: 'Smart Assistant',
+      title: 'Chashmai Hayot Assistant',
+      subtitle: 'Instant answers in Tajik, Russian, and English on programs & PSEA',
       placeholder: 'Ask in Tajik, Russian, or English...',
       send: 'Send',
       sourcesLabel: 'Quick actions:',
+      clearLabel: 'Clear chat',
+      typingLabel: 'typing...',
       suggestions: [
-        'Where can I get free legal aid?',
-        'Safe labor migration checklist',
-        'Khujand hotline and office contacts',
+        'About Us',
+        'Our Projects',
+        'IOM Score & Reports',
+        'Report / PSEA',
+        'Contacts',
       ],
-      greeting: 'Assalomu alaykum! I am the PO "Chashmai Hayot" Information Assistant. I respond immediately in English, Russian, and Tajik—ask for step-by-step help with free legal clinics, safe migration checklists, confidential PSEA reporting, or English Access.',
+      greeting: 'Assalomu alaykum! I am the smart assistant of PO "Chashmai Hayot". Ask about our mission, Sughd district outreach, IOM PSEA assessment (7/8), certificates, or submit a confidential PSEA report.',
     },
     admin: {
       title: 'Newsroom & Feedback Editor Panel',

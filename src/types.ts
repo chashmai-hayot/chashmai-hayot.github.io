@@ -209,6 +209,13 @@ export interface DistrictReachItem {
   program?: Record<Language, string>;
 }
 
+export interface BotFaqItem {
+  id: string;
+  keywords: string;
+  question: Record<Language, string>;
+  answer: Record<Language, string>;
+}
+
 export interface SiteConfigData {
   id: string;
   beneficiariesCount: string;
@@ -226,6 +233,8 @@ export interface SiteConfigData {
   heroTitle: Record<Language, string>;
   heroSubtitle: Record<Language, string>;
   aboutLead: Record<Language, string>;
+  botGreeting?: Record<Language, string>;
+  botFaq?: BotFaqItem[];
   updatedAt?: unknown;
 }
 

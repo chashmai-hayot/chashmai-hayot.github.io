@@ -27,7 +27,6 @@ import { ChatAssistant } from './components/ChatAssistant';
 import { Header } from './components/Header';
 import {
   AnnualReportModal,
-  ArchitectModal,
   CertificateViewerModal,
   ConfidentialReportModal,
   downloadAnnualReportSummary,
@@ -187,7 +186,6 @@ export default function App() {
   const [pseaLeafletOpen, setPseaLeafletOpen] = useState(false);
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
-  const [architectOpen, setArchitectOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
 
@@ -2158,23 +2156,24 @@ export default function App() {
           <div className="pt-6 border-t border-white/10 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-stone-400">
             <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
               <span>{t.footer.copyright}</span>
-              <button
-                type="button"
-                onClick={() => setArchitectOpen(true)}
-                className="group relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/70 backdrop-blur-md border border-emerald-400/35 hover:border-amber-300/65 text-slate-200 hover:text-white shadow-[0_0_20px_-6px_rgba(16,185,129,0.3)] hover:shadow-[0_0_26px_-4px_rgba(245,158,11,0.38)] transition-all duration-200 cursor-pointer"
+              <a
+                href="https://hasangroup.github.io/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-tajik-sheen group relative inline-flex items-center justify-center gap-2.5 max-w-full px-4 py-1.5 rounded-full bg-white/[0.04] backdrop-blur-md border border-[#C48422]/45 hover:border-[#F5C15C]/85 text-stone-200 hover:text-white shadow-[0_0_18px_-6px_rgba(196,132,34,0.28)] hover:shadow-[0_0_24px_-4px_rgba(20,184,166,0.35)] transition-all duration-300 text-center"
               >
-                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-                </span>
-                <span className="text-[11px] sm:text-xs font-medium bg-gradient-to-r from-emerald-200 via-white to-amber-200 bg-clip-text text-transparent group-hover:from-emerald-100 group-hover:to-amber-100">
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
+                  aria-hidden="true"
+                />
+                <span className="text-[11px] sm:text-xs font-medium tracking-wide bg-gradient-to-r from-stone-100 via-amber-100 to-emerald-200 bg-clip-text text-transparent">
                   {lang === 'tj'
-                    ? 'Меъмории рақамӣ ва зеҳни сунъӣ: Ҳасан Абдуллоев • Hasan Group'
+                    ? 'Таҳия ва меъморӣ: Абдуллоев Ҳасан | Hasan Group'
                     : lang === 'en'
-                      ? 'Digital Architecture & AI Engineering: Hasan Abdulloev • Hasan Group'
-                      : 'Цифровая архитектура и AI-интеграция: Хасан Абдуллоев • Hasan Group'}
+                      ? 'Design & Architecture: Hasan Abdulloev | Hasan Group'
+                      : 'Разработка и архитектура: Абдуллоев Хасан | Hasan Group'}
                 </span>
-              </button>
+              </a>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -2276,11 +2275,6 @@ export default function App() {
         onClose={() => setPartnerModalOpen(false)}
       />
       <LegalNoticeModal kind={legalModal} lang={lang} onClose={() => setLegalModal(null)} />
-      <ArchitectModal
-        open={architectOpen}
-        lang={lang}
-        onClose={() => setArchitectOpen(false)}
-      />
 
       <AdminPanel
         open={adminOpen}
@@ -2306,6 +2300,13 @@ export default function App() {
         open={chatOpen}
         setOpen={setChatOpen}
         onActionLink={handleAssistantAction}
+        assistantContext={{
+          siteConfig,
+          partnersList,
+          teamList,
+          certificatesList,
+          newsList,
+        }}
       />
     </div>
   );

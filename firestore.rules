@@ -260,7 +260,8 @@ service cloud.firestore {
           'id', 'beneficiariesCount', 'yearlyReach', 'aidCategories',
           'districtDistribution', 'pseaOfficers', 'pseaEmail', 'pseaDropbox',
           'contactPhone1', 'contactPhone2', 'contactEmail', 'contactAddress',
-          'workingHours', 'heroTitle', 'heroSubtitle', 'aboutLead', 'updatedAt'
+          'workingHours', 'heroTitle', 'heroSubtitle', 'aboutLead',
+          'botGreeting', 'botFaq', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         data.id == 'main' &&
@@ -303,6 +304,20 @@ service cloud.firestore {
         isValidLocalizedMap(data.heroTitle, 3, 300) &&
         isValidLocalizedMap(data.heroSubtitle, 5, 1000) &&
         isValidLocalizedMap(data.aboutLead, 5, 1000) &&
+        (!('botGreeting' in data) || isValidLocalizedMap(data.botGreeting, 5, 1000)) &&
+        (!('botFaq' in data) || (
+          data.botFaq is list &&
+          data.botFaq.size() <= 12 &&
+          (data.botFaq.size() == 0 || (
+            data.botFaq[0] is map &&
+            data.botFaq[0].keys().hasAll(['id', 'keywords', 'question', 'answer']) &&
+            data.botFaq[0].keys().hasOnly(['id', 'keywords', 'question', 'answer']) &&
+            data.botFaq[0].id is string && data.botFaq[0].id.size() >= 1 && data.botFaq[0].id.size() <= 64 &&
+            data.botFaq[0].keywords is string && data.botFaq[0].keywords.size() <= 240 &&
+            isValidLocalizedMap(data.botFaq[0].question, 2, 240) &&
+            isValidLocalizedMap(data.botFaq[0].answer, 2, 1500)
+          ))
+        )) &&
         data.updatedAt is timestamp;
     }
 
@@ -482,7 +497,8 @@ service cloud.firestore {
           'beneficiariesCount', 'yearlyReach', 'aidCategories',
           'districtDistribution', 'pseaOfficers', 'pseaEmail', 'pseaDropbox',
           'contactPhone1', 'contactPhone2', 'contactEmail', 'contactAddress',
-          'workingHours', 'heroTitle', 'heroSubtitle', 'aboutLead', 'updatedAt'
+          'workingHours', 'heroTitle', 'heroSubtitle', 'aboutLead',
+          'botGreeting', 'botFaq', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(configId);
     }

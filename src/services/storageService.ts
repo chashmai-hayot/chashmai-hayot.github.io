@@ -23,6 +23,7 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import type {
   AidCategorySlice,
+  BotFaqItem,
   CertificateItem,
   DistrictReachItem,
   FeedbackSubmission,
@@ -1345,6 +1346,40 @@ export function normalizeSiteConfigForBlueprint(
   const heroSubtitle = normalizeLocalizedRecord(src.heroSubtitle, base.heroSubtitle, 5, 1000);
   const aboutLead = normalizeLocalizedRecord(src.aboutLead, base.aboutLead, 5, 1000);
 
+  const botGreeting = normalizeLocalizedRecord(
+    src.botGreeting,
+    base.botGreeting || base.heroSubtitle,
+    5,
+    1000
+  );
+
+  const baseFaq = base.botFaq || [];
+  const faqSource = Array.isArray(src.botFaq) ? src.botFaq : baseFaq;
+  const fallbackFaqQuestion = { ru: 'Вопрос', tj: 'Савол', en: 'Question' };
+  const fallbackFaqAnswer = { ru: 'Подробности у специалиста.', tj: 'Маълумоти бештар аз мутахассис.', en: 'Details available from our team.' };
+
+  const botFaq: BotFaqItem[] = faqSource.slice(0, 12).map((item, idx) => {
+    const matchedDef = baseFaq.find((d) => d.id === item.id) || baseFaq[idx % Math.max(1, baseFaq.length)];
+    return {
+      id: sanitizeId(item.id || `faq-${idx + 1}`).slice(0, 64),
+      keywords: String(item.keywords ?? matchedDef?.keywords ?? '')
+        .trim()
+        .slice(0, 240),
+      question: normalizeLocalizedRecord(
+        item.question,
+        matchedDef?.question || fallbackFaqQuestion,
+        2,
+        240
+      ),
+      answer: normalizeLocalizedRecord(
+        item.answer,
+        matchedDef?.answer || fallbackFaqAnswer,
+        2,
+        1500
+      ),
+    };
+  });
+
   return {
     id: 'main',
     beneficiariesCount,
@@ -1362,6 +1397,8 @@ export function normalizeSiteConfigForBlueprint(
     heroTitle,
     heroSubtitle,
     aboutLead,
+    botGreeting,
+    botFaq,
   };
 }
 
@@ -1444,6 +1481,8 @@ export async function saveSiteConfig(
           heroTitle: normalized.heroTitle,
           heroSubtitle: normalized.heroSubtitle,
           aboutLead: normalized.aboutLead,
+          botGreeting: normalized.botGreeting,
+          botFaq: normalized.botFaq,
           updatedAt: serverTimestamp(),
         });
       } else {

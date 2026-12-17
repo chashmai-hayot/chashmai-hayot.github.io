@@ -25,7 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { useFirebase } from '../contexts/FirebaseContext';
-import { INITIAL_SEED_NEWS } from '../data/ngoData';
+import { DEFAULT_SITE_CONFIG, INITIAL_SEED_NEWS } from '../data/ngoData';
 import type { Translations } from '../data/translations';
 import {
   compressImageFile,
@@ -50,6 +50,7 @@ import {
   updateFeedbackStatus,
 } from '../services/storageService';
 import type {
+  BotFaqItem,
   CertificateItem,
   FeedbackSubmission,
   Language,
@@ -3759,6 +3760,184 @@ export function AdminPanel({
                           }
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                         />
+                      </div>
+                    </div>
+
+                    {/* Section D: Smart Assistant Greeting & Base FAQ */}
+                    <div className="p-4 rounded-xl bg-amber-50/45 border border-amber-200/85 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-amber-950">
+                            Умный чат-бот: приветствие и база ответов ({configLangTab.toUpperCase()})
+                          </h4>
+                          <p className="text-[11px] text-slate-600 mt-0.5">
+                            Редактируйте стартовое приветствие и быстрые ответы FAQ для ассистента на сайте.
+                          </p>
+                        </div>
+                        {(configDraft.botFaq?.length ?? 0) < 12 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newItem: BotFaqItem = {
+                                id: `faq-${Date.now()}`,
+                                keywords: 'помощь, вопрос, info',
+                                question: {
+                                  ru: 'Новый вопрос для ассистента',
+                                  tj: 'Саволи нав барои ёвар',
+                                  en: 'New assistant FAQ question',
+                                },
+                                answer: {
+                                  ru: 'Подробный ответ организации (отредактируйте этот текст).',
+                                  tj: 'Посухи муфассали ташкилот (ин матнро таҳрир кунед).',
+                                  en: 'Detailed organization response (please customize this text).',
+                                },
+                              };
+                              setConfigDraft((prev) => ({
+                                ...prev,
+                                botFaq: [...(prev.botFaq || []), newItem],
+                              }));
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-900 bg-white border border-teal-300 hover:bg-teal-50 rounded-lg cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Добавить ответ FAQ</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Приветственное сообщение бота (Greeting · {configLangTab.toUpperCase()})
+                        </label>
+                        <textarea
+                          rows={3}
+                          minLength={5}
+                          maxLength={1000}
+                          value={
+                            configDraft.botGreeting?.[configLangTab] ??
+                            DEFAULT_SITE_CONFIG.botGreeting?.[configLangTab] ??
+                            ''
+                          }
+                          onChange={(e) =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              botGreeting: {
+                                ru: prev.botGreeting?.ru ?? DEFAULT_SITE_CONFIG.botGreeting?.ru ?? '',
+                                tj: prev.botGreeting?.tj ?? DEFAULT_SITE_CONFIG.botGreeting?.tj ?? '',
+                                en: prev.botGreeting?.en ?? DEFAULT_SITE_CONFIG.botGreeting?.en ?? '',
+                                [configLangTab]: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                        />
+                      </div>
+
+                      <div className="space-y-3">
+                        {(configDraft.botFaq || []).map((faqItem, idx) => (
+                          <div
+                            key={faqItem.id}
+                            className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-teal-900">
+                                Вопрос FAQ #{idx + 1}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    botFaq: (prev.botFaq || []).filter((it) => it.id !== faqItem.id),
+                                  }))
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 rounded-md cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Удалить</span>
+                              </button>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Ключевые слова (через запятую, RU/TJ/EN)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={240}
+                                value={faqItem.keywords}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    botFaq: (prev.botFaq || []).map((it) =>
+                                      it.id === faqItem.id ? { ...it, keywords: e.target.value } : it
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50"
+                                placeholder="цена, бесплатно, ройгон, cost, free"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Заголовок вопроса ({configLangTab.toUpperCase()})
+                              </label>
+                              <input
+                                type="text"
+                                minLength={2}
+                                maxLength={240}
+                                value={faqItem.question[configLangTab]}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    botFaq: (prev.botFaq || []).map((it) =>
+                                      it.id === faqItem.id
+                                        ? {
+                                            ...it,
+                                            question: {
+                                              ...it.question,
+                                              [configLangTab]: e.target.value,
+                                            },
+                                          }
+                                        : it
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Ответ ассистента ({configLangTab.toUpperCase()})
+                              </label>
+                              <textarea
+                                rows={2}
+                                minLength={2}
+                                maxLength={1500}
+                                value={faqItem.answer[configLangTab]}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    botFaq: (prev.botFaq || []).map((it) =>
+                                      it.id === faqItem.id
+                                        ? {
+                                            ...it,
+                                            answer: {
+                                              ...it.answer,
+                                              [configLangTab]: e.target.value,
+                                            },
+                                          }
+                                        : it
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
 

@@ -2549,5 +2549,54 @@ export const DEFAULT_SITE_CONFIG: SiteConfigData = {
     tj: 'ТҶ «Чашмаи Ҳаёт» ташкилоти ҷамъиятии ғайридавлатӣ буда, занонро барои баланд бардоштани нақши онҳо дар ҳаёти иҷтимоӣ, иқтисодӣ ва сиёсии Тоҷикистон муттаҳид месозад.',
     en: 'PO "Chashmai Hayot" is a non-governmental public organization uniting women to strengthen their social, economic, and civic leadership in Tajikistan.',
   },
+  botGreeting: {
+    ru: 'Ассалому алайкум! Я умный помощник ОО «Чашмаи Ҳаёт». Подскажу о наших программах, районах Согдийской области, оценке МОМ (7/8), бесплатной юридической помощи и помогу конфиденциально подать обращение PSEA на таджикском, русском или английском языке.',
+    tj: 'Ассалому алайкум! Ман ёвари ҳушманди ТҶ «Чашмаи Ҳаёт» ҳастам. Дар бораи барномаҳо, ноҳияҳои вилояти Суғд, арзёбии СБМ (7/8), кӯмаки ройгони ҳуқуқӣ ва ирсоли шикояти махфии PSEA бо забонҳои тоҷикӣ (кириллӣ ё лотинӣ), русӣ ва англисӣ маълумот медиҳам.',
+    en: 'Assalomu alaykum! I am the smart assistant of PO "Chashmai Hayot". Ask me about our mission, Sughd district programs, IOM PSEA assessment (7/8), certificates, free legal clinics, or submit a confidential PSEA report in Tajik, Russian, or English.',
+  },
+  botFaq: [
+    {
+      id: 'faq-free-help',
+      keywords: 'сколько стоит, платно, бесплатно, цена, нарх, ройгон, пулаки, cost, free, fee, price',
+      question: {
+        ru: 'Сколько стоят юридические и психологические консультации?',
+        tj: 'Машваратҳои ҳуқуқӣ ва равонӣ чӣ қадар арзиш доранд?',
+        en: 'Do legal and psychological consultations cost anything?',
+      },
+      answer: {
+        ru: 'Все базовые консультации юристов, психологов и приём обращений по вопросам защиты прав в ОО «Чашмаи Ҳаёт» предоставляются полностью бесплатно и строго конфиденциально.',
+        tj: 'Ҳамаи машваратҳои асосии ҳуқуқшиносон, равоншиносон ва қабули муроҷиатҳо дар ТҶ «Чашмаи Ҳаёт» пурра ройгон ва ба таври махфӣ пешниҳод мегарданд.',
+        en: 'All core legal consultations, psychosocial sessions, and rights-protection inquiries at PO Chashmai Hayot are provided completely free of charge and strictly confidentially.',
+      },
+    },
+    {
+      id: 'faq-office-hours',
+      keywords: 'часы работы, график, когда открыт, соатхои кори, вакти кори, hours, schedule, open',
+      question: {
+        ru: 'Какой график работы общественной приёмной в Худжанде?',
+        tj: 'Реҷаи кории қабулгоҳи ҷамъиятӣ дар ш. Хуҷанд чӣ гуна аст?',
+        en: 'What are the reception desk hours in Khujand?',
+      },
+      answer: {
+        ru: 'Головной офис (г. Худжанд, ул. Фирдоуси, 120/218) принимает посетителей с понедельника по пятницу с 09:00 до 16:00 и в субботу с 09:00 до 13:00. Записаться можно по телефону +992 92 825 32 66.',
+        tj: 'Дафтари марказӣ (ш. Хуҷанд, кӯч. Фирдавсӣ, 120/218) аз душанбе то ҷумъа аз соати 09:00 то 16:00 ва рӯзи шанбе аз 09:00 то 13:00 кор мекунад. Рақами тамос: +992 92 825 32 66.',
+        en: 'Our Khujand headquarters (120/218 Firdousi St.) is open Mon–Fri from 09:00 to 16:00 and Saturday from 09:00 to 13:00. Call +992 92 825 32 66 to book an appointment.',
+      },
+    },
+    {
+      id: 'faq-mission-years',
+      keywords: 'когда создан, год основания, устав, регистрац, таъсис, оиннома, founded, registration',
+      question: {
+        ru: 'С какого года работает организация и где она зарегистрирована?',
+        tj: 'Ташкилот аз кадом сол фаъолият дорад ва дар куҷо сабт шудааст?',
+        en: 'When was the organization founded and how is it registered?',
+      },
+      answer: {
+        ru: 'ОО «Чашмаи Ҳаёт» основана 19 мая 1998 года в г. Худжанде (свидетельство о перерегистрации № 004-2075 «А» от 30.10.2007 г. Управления юстиции Согдийской области).',
+        tj: 'ТҶ «Чашмаи Ҳаёт» 19 майи соли 1998 дар шаҳри Хуҷанд таъсис ёфтааст (шаҳодатномаи бақайдгирии № 004-2075 «А» аз 30.10.2007).',
+        en: 'PO Chashmai Hayot was founded on May 19, 1998 in Khujand (re-registered Oct 30, 2007 under Certificate No. 004-2075 "A", Sughd Justice Department).',
+      },
+    },
+  ],
 };
 
