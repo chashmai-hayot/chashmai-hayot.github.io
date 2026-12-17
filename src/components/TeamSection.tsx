@@ -323,14 +323,14 @@ export function TeamMemberModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={name}
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 shadow-xl p-6 sm:p-8 space-y-6"
+        className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 shadow-xl p-6 sm:p-8 space-y-6 animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">

@@ -133,6 +133,190 @@ html.data-saver *::after {
   animation-play-state: paused;
 }
 
+/* -------------------------------------------------------------------------- */
+/* 3D Motion, Micro-Interactions & Tajik Cultural Transitions (GPU-only)      */
+/* -------------------------------------------------------------------------- */
+
+/* Scroll-triggered subtle 3D upward lift */
+.reveal-3d {
+  opacity: 0;
+  transform: perspective(900px) translate3d(0, 20px, 0) rotateX(2.5deg) scale(0.988);
+  transition:
+    opacity 620ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 680ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-3d[data-revealed="true"] {
+  opacity: 1;
+  transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
+  will-change: auto;
+}
+
+html.data-saver .reveal-3d {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-3d {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Smooth Language Switch Crossfade */
+@keyframes lang-crossfade {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(0, 5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lang-transition-active {
+  animation: lang-crossfade 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Modal Backdrop & Dialog 3D Entrance */
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-panel-in {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) translate3d(0, 14px, 0) scale(0.97) rotateX(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1000px) translate3d(0, 0, 0) scale(1) rotateX(0deg);
+  }
+}
+
+.animate-modal-backdrop {
+  animation: modal-backdrop-in 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.animate-modal-panel {
+  animation: modal-panel-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Tactile Shimmer & Glow Action Buttons */
+.btn-tajik-sheen {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.btn-tajik-sheen::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -65%;
+  width: 48%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 48%,
+    rgba(245, 193, 92, 0.25) 56%,
+    transparent 100%
+  );
+  transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  transition: transform 640ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.btn-tajik-sheen:hover::after {
+  transform: translate3d(380%, 0, 0) skewX(-18deg);
+}
+
+.btn-tajik-sheen:active {
+  transform: translate3d(0, 1px, 0) scale(0.982);
+}
+
+.btn-emerald-glow:hover {
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow:
+    0 12px 26px -8px rgba(13, 92, 84, 0.45),
+    0 0 0 1px rgba(196, 132, 34, 0.32);
+}
+
+.btn-gold-glow:hover {
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow:
+    0 12px 26px -8px rgba(196, 132, 34, 0.48),
+    0 0 0 1px rgba(245, 193, 92, 0.52);
+}
+
+/* 3D Hero Tajik Girih & Water-Crystal Ornament Animations */
+@keyframes girih-orbit-cw {
+  from {
+    transform: rotateZ(0deg);
+  }
+  to {
+    transform: rotateZ(360deg);
+  }
+}
+
+@keyframes girih-orbit-ccw {
+  from {
+    transform: rotateZ(360deg);
+  }
+  to {
+    transform: rotateZ(0deg);
+  }
+}
+
+@keyframes girih-float-y {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@keyframes girih-shimmer {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.girih-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.girih-orbit-cw {
+  animation: girih-orbit-cw 54s linear infinite;
+}
+
+.girih-orbit-ccw {
+  animation: girih-orbit-ccw 40s linear infinite;
+}
+
+.girih-float {
+  animation: girih-float-y 7.5s ease-in-out infinite;
+}
+
+.girih-shimmer {
+  animation: girih-shimmer 5.5s ease-in-out infinite;
+}
+
 /* Print Styles for Official PSEA Leaflet & Policy Documents */
 @media print {
   body {

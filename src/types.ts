@@ -177,9 +177,52 @@ export interface CertificateItem {
   year: string;
   imageUrl: string;
   rotation: 0 | 90 | 180 | 270;
+  sortOrder?: number;
   issuer: Record<Language, string>;
   title: Record<Language, string>;
   description: Record<Language, string>;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface YearlyReachPoint {
+  year: string;
+  count: number;
+}
+
+export interface AidCategorySlice {
+  id: string;
+  percent: number;
+  count: number;
+  color: string;
+  label: Record<Language, string>;
+}
+
+export interface DistrictReachItem {
+  id: string;
+  count: number;
+  color: string;
+  label: Record<Language, string>;
+}
+
+export interface SiteConfigData {
+  id: string;
+  beneficiariesCount: string;
+  yearlyReach: YearlyReachPoint[];
+  aidCategories: AidCategorySlice[];
+  districtDistribution: DistrictReachItem[];
+  pseaOfficers: Record<Language, string>;
+  pseaEmail: string;
+  pseaDropbox: Record<Language, string>;
+  contactPhone1: string;
+  contactPhone2: string;
+  contactEmail: string;
+  contactAddress: Record<Language, string>;
+  workingHours: Record<Language, string>;
+  heroTitle: Record<Language, string>;
+  heroSubtitle: Record<Language, string>;
+  aboutLead: Record<Language, string>;
+  updatedAt?: unknown;
 }
 
 export interface PseaStandardItem {

@@ -9,6 +9,7 @@ import type {
   PseaStandardItem,
   PublicationItem,
   RegionalHubItem,
+  SiteConfigData,
   TeamMemberItem,
 } from '../types';
 
@@ -2147,6 +2148,7 @@ export const INSTITUTIONAL_CERTIFICATES: CertificateItem[] = [
     year: '2009',
     imageUrl: './assets/aistudio/5193063946104017552_121_e72c5db7.jpg',
     rotation: 180,
+    sortOrder: 1,
     issuer: {
       ru: 'Сеть развития Ага Хана (AKDN) · Программа гражданского общества',
       tj: 'Шабакаи рушди Оғохон (AKDN) · Барномаи ҷомеаи шаҳрвандӣ',
@@ -2168,6 +2170,7 @@ export const INSTITUTIONAL_CERTIFICATES: CertificateItem[] = [
     year: '2004',
     imageUrl: './assets/aistudio/5193063946104017550_121_af100f16.jpg',
     rotation: 90,
+    sortOrder: 2,
     issuer: {
       ru: 'Миссия Международной организации по миграции (МОМ / IOM) в Таджикистане',
       tj: 'Намояндагии Созмони байналмилалии муҳоҷират (СБМ / IOM) дар Тоҷикистон',
@@ -2189,6 +2192,7 @@ export const INSTITUTIONAL_CERTIFICATES: CertificateItem[] = [
     year: '2012',
     imageUrl: './assets/aistudio/5193063946104017551_121_1cee29e8.jpg',
     rotation: 90,
+    sortOrder: 3,
     issuer: {
       ru: 'Международный технический семинар (Стамбул, Турция) · МОО «Фидокор»',
       tj: 'Семинари байналмилалии техникӣ (Истанбул, Туркия) · ТҶ «Фидокор»',
@@ -2206,4 +2210,164 @@ export const INSTITUTIONAL_CERTIFICATES: CertificateItem[] = [
     },
   },
 ];
+
+export const DEFAULT_SITE_CONFIG: SiteConfigData = {
+  id: 'main',
+  beneficiariesCount: '2 500+',
+  yearlyReach: [
+    { year: '2021', count: 1240 },
+    { year: '2022', count: 1520 },
+    { year: '2023', count: 1780 },
+    { year: '2024', count: 2110 },
+    { year: '2025', count: 2380 },
+    { year: '2026', count: 2560 },
+  ],
+  aidCategories: [
+    {
+      id: 'legal-aid',
+      percent: 36,
+      count: 920,
+      color: '#0D5C54',
+      label: {
+        ru: 'Юридическая помощь',
+        tj: 'Кӯмаки ҳуқуқӣ',
+        en: 'Legal Aid',
+      },
+    },
+    {
+      id: 'psych-support',
+      percent: 24,
+      count: 615,
+      color: '#C48422',
+      label: {
+        ru: 'Психологическая поддержка',
+        tj: 'Дастгирии равонӣ',
+        en: 'Psychological Support',
+      },
+    },
+    {
+      id: 'education-training',
+      percent: 22,
+      count: 565,
+      color: '#1D3E6E',
+      label: {
+        ru: 'Обучение и образование',
+        tj: 'Таълим ва маориф',
+        en: 'Training & Education',
+      },
+    },
+    {
+      id: 'humanitarian-reintegration',
+      percent: 18,
+      count: 460,
+      color: '#9E2A2B',
+      label: {
+        ru: 'Гуманитарная и реинтеграционная помощь',
+        tj: 'Кӯмаки башардӯстона ва реинтегратсия',
+        en: 'Humanitarian & Reintegration Aid',
+      },
+    },
+  ],
+  districtDistribution: [
+    {
+      id: 'khujand-ghafurov',
+      count: 680,
+      color: '#0D5C54',
+      label: {
+        ru: 'г. Худжанд и Б. Гафуровский р-н',
+        tj: 'ш. Хуҷанд ва н. Б. Ғафуров',
+        en: 'Khujand & B. Ghafurov District',
+      },
+    },
+    {
+      id: 'isfara-kanibadam-asht',
+      count: 460,
+      color: '#0F766E',
+      label: {
+        ru: 'Исфара, Канибадам и Ашт',
+        tj: 'Исфара, Конибодом ва Ашт',
+        en: 'Isfara, Kanibadam & Asht',
+      },
+    },
+    {
+      id: 'istaravshan-panjakent',
+      count: 430,
+      color: '#C48422',
+      label: {
+        ru: 'Истаравшан и Пенджикент',
+        tj: 'Истаравшан ва Панҷакент',
+        en: 'Istaravshan & Panjakent',
+      },
+    },
+    {
+      id: 'kulob-khovaling',
+      count: 410,
+      color: '#1D3E6E',
+      label: {
+        ru: 'Куляб и Ховалинг (Хатлон)',
+        tj: 'Кӯлоб ва Ховалинг (Хатлон)',
+        en: 'Kulob & Khovaling (Khatlon)',
+      },
+    },
+    {
+      id: 'mastchoh-ayni',
+      count: 340,
+      color: '#B45309',
+      label: {
+        ru: 'Горная Матча и Айнӣ',
+        tj: 'Мастчоҳи Кӯҳӣ ва Айнӣ',
+        en: 'Mountain Mastchoh & Ayni',
+      },
+    },
+    {
+      id: 'remote-mobile',
+      count: 240,
+      color: '#9E2A2B',
+      label: {
+        ru: 'Выездные джамоаты и онлайн-приём',
+        tj: 'Ҷамоатҳои дурдаст ва машварати онлайн',
+        en: 'Remote Jamoats & Hotline Clinics',
+      },
+    },
+  ],
+  pseaOfficers: {
+    ru: 'Хомидова Манзура, Бобоева Рафоат',
+    tj: 'Ҳомидова Манзура, Бобоева Рафоат',
+    en: 'Manzura Khomidova, Rafoat Boboeva',
+  },
+  pseaEmail: 'chashmaihayottj@gmail.com',
+  pseaDropbox: {
+    ru: 'г. Худжанд, ул. Фирдавси 120, 2 этаж',
+    tj: 'ш. Хуҷанд, кӯч. Фирдавсӣ 120, ошёнаи 2',
+    en: '120 Firdousi St., 2nd floor, Khujand',
+  },
+  contactPhone1: '+992 92 825 32 66',
+  contactPhone2: '+992 92 117 99 91',
+  contactEmail: 'ngo.chashmaihayot.tj@gmail.com',
+  contactAddress: {
+    ru: 'г. Худжанд, ул. Фирдоуси, 120/218, Согдийская область, Таджикистан',
+    tj: 'ш. Хуҷанд, кӯч. Фирдавсӣ, 120/218, вилояти Суғд, Тоҷикистон',
+    en: '120/218 Firdousi St., Khujand, Sughd Region, Tajikistan',
+  },
+  workingHours: {
+    ru: 'Пн–Пт: 9:00–16:00 · Сб: 9:00–13:00',
+    tj: 'Дш–Ҷм: 9:00–16:00 · Шб: 9:00–13:00',
+    en: 'Mon–Fri: 9:00–16:00 · Sat: 9:00–13:00',
+  },
+  heroTitle: {
+    ru: 'Источник жизни — защита прав, поддержка женщин и устойчивое будущее',
+    tj: 'Чашмаи Ҳаёт — ҳифзи ҳуқуқ, дастгирии занон ва ояндаи устувор',
+    en: 'Spring of Life — protecting rights, empowering women, building a fair future',
+  },
+  heroSubtitle: {
+    ru: 'Общественная организация «Чашмаи Ҳаёт» более 28 лет объединяет граждан и партнёров ради правовой защищённости женщин, безопасной миграции, противодействия торговле людьми и развития молодёжи в Таджикистане.',
+    tj: 'Ташкилоти ҷамъиятии «Чашмаи Ҳаёт» зиёда аз 28 сол аст, ки барои баланд бардоштани мақоми занон, муҳоҷирати бехатар, пешгирии хариду фурӯши одамон ва рушди ҷавонон дар Тоҷикистон фаъолият мебарад.',
+    en: 'Public Organization "Chashmai Hayot" has united citizens and international partners for over 28 years to advance women’s rights, safe migration, counter-trafficking, and youth leadership across Tajikistan.',
+  },
+  aboutLead: {
+    ru: 'ОО «Чашмаи Ҳаёт» — неправительственная общественная организация, объединяющая женщин для повышения их роли в социальной, экономической и политической жизни Таджикистана.',
+    tj: 'ТҶ «Чашмаи Ҳаёт» ташкилоти ҷамъиятии ғайридавлатӣ буда, занонро барои баланд бардоштани нақши онҳо дар ҳаёти иҷтимоӣ, иқтисодӣ ва сиёсии Тоҷикистон муттаҳид месозад.',
+    en: 'PO "Chashmai Hayot" is a non-governmental public organization uniting women to strengthen their social, economic, and civic leadership in Tajikistan.',
+  },
+};
 

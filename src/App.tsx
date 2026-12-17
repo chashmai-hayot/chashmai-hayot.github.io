@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -39,17 +39,24 @@ import {
   ProjectDetailModal,
   PseaLeafletModal,
 } from './components/Modals';
+import {
+  AnimatedCounter,
+  HeroGirih3D,
+  ParallaxLayer,
+  ScrollReveal,
+  TiltCard3D,
+} from './components/Motion3D';
 import { PartnersMarquee } from './components/PartnersMarquee';
 import { ResilientImage } from './components/ResilientImage';
 import { GirehLattice, SuzaniRibbon, TajikStarMark } from './components/TajikMotifs';
 import { TeamMemberModal, TeamSection } from './components/TeamSection';
+import { TransparencyCharts } from './components/TransparencyCharts';
 import { APP_CONFIG } from './config';
 import { useFirebase } from './contexts/FirebaseContext';
 import {
   ANNUAL_REPORTS,
   BUDGET_ALLOCATION,
   FAQ_ITEMS,
-  INSTITUTIONAL_CERTIFICATES,
   IOM_PSEA_PDF_URL,
   IOM_PSEA_STANDARDS,
   NETWORKS_LIST,
@@ -63,12 +70,16 @@ import {
 } from './data/ngoData';
 import { TRANSLATIONS } from './data/translations';
 import {
+  loadLocalCertificates,
   loadLocalNews,
   loadLocalPartners,
+  loadLocalSiteConfig,
   loadLocalTeamMembers,
   submitFeedback,
+  subscribeToCertificates,
   subscribeToNews,
   subscribeToPartners,
+  subscribeToSiteConfig,
   subscribeToTeamMembers,
 } from './services/storageService';
 import type {
@@ -81,6 +92,7 @@ import type {
   PartnerItem,
   PolicyDocument,
   ProjectItem,
+  SiteConfigData,
   TeamMemberItem,
 } from './types';
 
@@ -106,13 +118,18 @@ export default function App() {
     }
   });
 
-  // Dynamic news, partners & team state
+  // Dynamic news, partners, team, certificates & live site configuration state
   const [newsList, setNewsList] = useState<NewsArticle[]>(() => loadLocalNews());
   const [dataSource, setDataSource] = useState<'firestore' | 'supabase' | 'local'>('local');
   const [partnersList, setPartnersList] = useState<PartnerItem[]>(() => loadLocalPartners());
   const [partnersSource, setPartnersSource] = useState<'firestore' | 'local'>('local');
   const [teamList, setTeamList] = useState<TeamMemberItem[]>(() => loadLocalTeamMembers());
   const [teamSource, setTeamSource] = useState<'firestore' | 'local'>('local');
+  const [certificatesList, setCertificatesList] = useState<CertificateItem[]>(() =>
+    loadLocalCertificates()
+  );
+  const [certificatesSource, setCertificatesSource] = useState<'firestore' | 'local'>('local');
+  const [siteConfig, setSiteConfig] = useState<SiteConfigData>(() => loadLocalSiteConfig());
   const [newsCategory, setNewsCategory] = useState<'all' | NewsCategory>('all');
   const [newsQuery, setNewsQuery] = useState('');
 
@@ -160,10 +177,21 @@ export default function App() {
     }
   }, []);
 
-  // Keep <html lang> synced
+  const [langTransition, setLangTransition] = useState(false);
+  const isInitialLangRef = useRef(true);
+
+  // Keep <html lang> synced + gentle crossfade on language switch
   useEffect(() => {
     document.documentElement.lang = lang === 'tj' ? 'tg' : lang;
-  }, [lang]);
+    if (isInitialLangRef.current) {
+      isInitialLangRef.current = false;
+      return;
+    }
+    if (dataSaver) return;
+    setLangTransition(true);
+    const timer = window.setTimeout(() => setLangTransition(false), 340);
+    return () => window.clearTimeout(timer);
+  }, [lang, dataSaver]);
 
   // Apply WCAG High Contrast & Data Saver classes on <html>
   useEffect(() => {
@@ -216,6 +244,23 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  // Subscribe to Firestore / local certificates
+  useEffect(() => {
+    const unsub = subscribeToCertificates((items, source) => {
+      setCertificatesList(items);
+      setCertificatesSource(source);
+    });
+    return () => unsub();
+  }, []);
+
+  // Subscribe to Firestore / local siteConfig
+  useEffect(() => {
+    const unsub = subscribeToSiteConfig((config) => {
+      setSiteConfig(config);
+    });
+    return () => unsub();
+  }, []);
+
   const selectedHub = useMemo(
     () => REGIONAL_HUBS.find((h) => h.id === selectedHubId) || REGIONAL_HUBS[0],
     [selectedHubId]
@@ -252,6 +297,16 @@ export default function App() {
     if (teamSource === 'local') {
       setTeamList(loadLocalTeamMembers());
     }
+  };
+
+  const handleCertificatesRefresh = () => {
+    if (certificatesSource === 'local') {
+      setCertificatesList(loadLocalCertificates());
+    }
+  };
+
+  const handleSiteConfigRefresh = (nextConfig: SiteConfigData) => {
+    setSiteConfig(nextConfig);
   };
 
   const filteredProjects = useMemo(() => {
@@ -328,34 +383,38 @@ export default function App() {
         setDataSaver={setDataSaver}
       />
 
-      <main className="flex-1">
+      <main className={`flex-1 ${langTransition ? 'lang-transition-active' : ''}`}>
         {/* 1. HERO SECTION — Editorial Ivory & Khujand Heritage */}
         <section className="relative overflow-hidden bg-[#FAF7F2] border-b border-stone-200/80">
-          <div className="text-[#0D5C54]">
-            <GirehLattice className="opacity-30" />
-          </div>
+          <ParallaxLayer
+            speed={0.07}
+            disabled={dataSaver}
+            className="pointer-events-none absolute inset-0 text-[#0D5C54]"
+          >
+            <GirehLattice tone="ivory" className="opacity-75" />
+          </ParallaxLayer>
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-16 lg:pb-18">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
               {/* Left Editorial Column */}
-              <div className="lg:col-span-7 flex flex-col justify-between py-1">
+              <div className="lg:col-span-7 flex flex-col justify-between py-1 relative z-10">
                 <div>
                   <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54] mb-4">
                     <TajikStarMark className="w-4 h-4 text-[#C48422]" />
                     <span>{t.hero.kicker}</span>
                   </div>
                   <h1 className="text-3xl sm:text-4xl lg:text-[3.1rem] font-bold text-stone-900 font-editorial leading-[1.1] tracking-tight mb-5">
-                    {t.hero.title}
+                    {siteConfig.heroTitle[lang] || t.hero.title}
                   </h1>
                   <p className="text-base sm:text-lg text-stone-700 leading-relaxed max-w-2xl mb-8">
-                    {t.hero.subtitle}
+                    {siteConfig.heroSubtitle[lang] || t.hero.subtitle}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <a
                     href="#projects"
-                    className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[#0D5C54] hover:bg-[#08443E] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                    className="btn-tajik-sheen btn-emerald-glow inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[#0D5C54] hover:bg-[#08443E] rounded-xl whitespace-nowrap shrink-0"
                   >
                     <span>{t.hero.primaryCta}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -363,7 +422,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setPartnerModalOpen(true)}
-                    className="inline-flex items-center gap-2 px-5 py-3.5 text-sm font-semibold text-[#9E2A2B] bg-white hover:bg-[#F3EDE2] border border-stone-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="btn-tajik-sheen inline-flex items-center gap-2 px-5 py-3.5 text-sm font-semibold text-[#9E2A2B] bg-white hover:bg-[#F3EDE2] hover:-translate-y-0.5 hover:shadow-sm border border-stone-300 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Handshake className="w-4 h-4 text-[#C48422]" />
                     <span>{t.partnerModal.ctaBtn}</span>
@@ -377,15 +436,24 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right Documentary Media Column with Suzani Trim */}
-              <div className="lg:col-span-5">
-                <div className="relative h-72 sm:h-96 lg:h-full min-h-[360px] rounded-2xl overflow-hidden border border-stone-300/80 bg-[#F3EDE2] shadow-lg flex flex-col">
+              {/* Right Documentary Media Column with Interactive 3D Tajik Girih & Suzani Trim */}
+              <div className="lg:col-span-5 relative">
+                <div className="pointer-events-none absolute -top-12 -right-10 sm:-top-16 sm:-right-14 z-0 opacity-90">
+                  <HeroGirih3D disabled={dataSaver} />
+                </div>
+
+                <TiltCard3D
+                  glowTone="gold"
+                  maxTilt={3.5}
+                  disabled={dataSaver}
+                  className="relative z-10 h-72 sm:h-96 lg:h-full min-h-[360px] rounded-2xl overflow-hidden border border-stone-300/80 bg-[#F3EDE2] shadow-lg flex flex-col"
+                >
                   <div className="relative flex-1 overflow-hidden">
                     <ResilientImage
                       src="./src/assets/images/hero_community_meeting_1795893773186.jpg"
                       alt={t.hero.imageCaption}
                       fallbackTitle={t.brandName}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-[1.03]"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/20 to-transparent" />
                     <p className="absolute bottom-4 left-5 right-5 text-xs sm:text-sm font-medium text-white leading-snug">
@@ -393,29 +461,37 @@ export default function App() {
                     </p>
                   </div>
                   <SuzaniRibbon />
-                </div>
+                </TiltCard3D>
               </div>
             </div>
 
             {/* Full-Width 4-Column Impact Strip (charity: water clarity) */}
-            <div className="mt-12 pt-8 border-t border-stone-300/80 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-              {t.hero.kpis.map((kpi, idx) => (
-                <div key={idx} className="space-y-1">
-                  <div
-                    className={`text-2xl sm:text-3xl font-bold font-editorial tabular-nums ${
-                      idx === 1
-                        ? 'text-[#C48422]'
-                        : idx === 2
-                          ? 'text-[#9E2A2B]'
-                          : 'text-[#0D5C54]'
-                    }`}
-                  >
-                    {kpi.value}
-                  </div>
-                  <div className="text-sm font-semibold text-stone-900">{kpi.label}</div>
-                  <div className="text-xs text-stone-600">{kpi.detail}</div>
-                </div>
-              ))}
+            <div className="relative z-10 mt-12 pt-8 border-t border-stone-300/80 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+              {t.hero.kpis.map((kpi, idx) => {
+                const displayValue =
+                  idx === 1
+                    ? siteConfig.beneficiariesCount === '2 500+' && lang === 'en'
+                      ? '2,500+'
+                      : siteConfig.beneficiariesCount || kpi.value
+                    : kpi.value;
+                return (
+                  <ScrollReveal key={idx} delayMs={idx * 65} disabled={dataSaver} className="space-y-1">
+                    <div
+                      className={`text-2xl sm:text-3xl font-bold font-editorial tabular-nums ${
+                        idx === 1
+                          ? 'text-[#C48422]'
+                          : idx === 2
+                            ? 'text-[#9E2A2B]'
+                            : 'text-[#0D5C54]'
+                      }`}
+                    >
+                      <AnimatedCounter value={displayValue} disabled={dataSaver} />
+                    </div>
+                    <div className="text-sm font-semibold text-stone-900">{kpi.label}</div>
+                    <div className="text-xs text-stone-600">{kpi.detail}</div>
+                  </ScrollReveal>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -425,24 +501,29 @@ export default function App() {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-20">
             {/* Mission Split */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-              <div className="lg:col-span-5">
-                <div className="rounded-2xl overflow-hidden border border-stone-300/80 bg-white shadow-sm">
+              <ScrollReveal disabled={dataSaver} className="lg:col-span-5">
+                <TiltCard3D
+                  glowTone="emerald"
+                  maxTilt={4}
+                  disabled={dataSaver}
+                  className="rounded-2xl overflow-hidden border border-stone-300/80 bg-white shadow-sm"
+                >
                   <SuzaniRibbon />
                   <div className="aspect-[4/3] w-full overflow-hidden">
                     <ResilientImage
                       src="./src/assets/images/about_khujand_courtyard_1795893772648.jpg"
                       alt="Худжанд · ОО Чашмаи Хаёт"
                       fallbackTitle={t.brandName}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-[1.03]"
                     />
                   </div>
                   <div className="px-5 py-3.5 text-xs font-medium text-stone-700 border-t border-stone-100 bg-[#FAF7F2]">
                     {t.about.regBadge}
                   </div>
-                </div>
-              </div>
+                </TiltCard3D>
+              </ScrollReveal>
 
-              <div className="lg:col-span-7 space-y-5">
+              <ScrollReveal delayMs={90} disabled={dataSaver} className="lg:col-span-7 space-y-5">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#9E2A2B]">
                   <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
                   <span>{t.about.eyebrow}</span>
@@ -451,72 +532,91 @@ export default function App() {
                   {t.about.title}
                 </h2>
                 <p className="text-base sm:text-lg font-medium text-stone-800 leading-relaxed">
-                  {t.about.lead}
+                  {siteConfig.aboutLead[lang] || t.about.lead}
                 </p>
                 <div className="space-y-4 text-sm sm:text-base text-stone-700 leading-relaxed">
                   {t.about.paragraphs.map((p, idx) => (
                     <p key={idx}>{p}</p>
                   ))}
                 </div>
-              </div>
+              </ScrollReveal>
             </div>
 
             {/* 6 Core Directions */}
             <div className="space-y-8">
-              <div className="max-w-2xl">
+              <ScrollReveal disabled={dataSaver} className="max-w-2xl">
                 <h3 className="text-2xl sm:text-3xl font-bold text-stone-900 font-editorial mb-2">
                   {t.about.directionsTitle}
                 </h3>
                 <p className="text-sm sm:text-base text-stone-600">{t.about.directionsSubtitle}</p>
-              </div>
+              </ScrollReveal>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {WORK_DIRECTIONS.map((dir, index) => (
-                  <div
+                  <ScrollReveal
                     key={dir.id}
-                    className="bg-white border border-stone-200/90 rounded-2xl p-6 flex flex-col justify-between hover:border-[#0D5C54]/60 transition-colors"
+                    delayMs={index * 55}
+                    disabled={dataSaver}
+                    className="flex"
                   >
-                    <div>
-                      <div className="text-xs font-mono text-[#0D5C54] mb-3 flex items-center justify-between">
-                        <span className="font-bold">{String(index + 1).padStart(2, '0')}.</span>
-                        <span className="tabular-nums text-stone-500">{dir.period}</span>
+                    <TiltCard3D
+                      glowTone={index % 2 === 0 ? 'emerald' : 'gold'}
+                      disabled={dataSaver}
+                      className="w-full bg-white border border-stone-200/90 rounded-2xl p-6 flex flex-col justify-between hover:border-[#0D5C54]/60"
+                    >
+                      <div>
+                        <div className="text-xs font-mono text-[#0D5C54] mb-3 flex items-center justify-between">
+                          <span className="font-bold">{String(index + 1).padStart(2, '0')}.</span>
+                          <span className="tabular-nums text-stone-500">{dir.period}</span>
+                        </div>
+                        <h4 className="text-lg font-bold text-stone-900 font-editorial mb-2.5">
+                          {dir.title[lang]}
+                        </h4>
+                        <p className="text-sm text-stone-600 leading-relaxed">
+                          {dir.description[lang]}
+                        </p>
                       </div>
-                      <h4 className="text-lg font-bold text-stone-900 font-editorial mb-2.5">
-                        {dir.title[lang]}
-                      </h4>
-                      <p className="text-sm text-stone-600 leading-relaxed">
-                        {dir.description[lang]}
-                      </p>
-                    </div>
-                  </div>
+                    </TiltCard3D>
+                  </ScrollReveal>
                 ))}
               </div>
             </div>
 
             {/* Institutional Timeline */}
             <div className="space-y-8">
-              <h3 className="text-2xl sm:text-3xl font-bold text-stone-900 font-editorial">
-                {t.about.timelineTitle}
-              </h3>
+              <ScrollReveal disabled={dataSaver}>
+                <h3 className="text-2xl sm:text-3xl font-bold text-stone-900 font-editorial">
+                  {t.about.timelineTitle}
+                </h3>
+              </ScrollReveal>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {TIMELINE_MILESTONES.map((ms, idx) => (
-                  <div
+                  <ScrollReveal
                     key={ms.year}
-                    className="bg-white border border-stone-200/90 rounded-2xl p-5 space-y-2 relative overflow-hidden"
+                    delayMs={idx * 60}
+                    disabled={dataSaver}
+                    className="flex"
                   >
-                    <div
-                      className={`text-sm font-bold font-mono tabular-nums ${
-                        idx % 2 === 0 ? 'text-[#0D5C54]' : 'text-[#9E2A2B]'
-                      }`}
+                    <TiltCard3D
+                      glowTone={idx % 2 === 0 ? 'emerald' : 'crimson'}
+                      maxTilt={4.5}
+                      disabled={dataSaver}
+                      className="w-full bg-white border border-stone-200/90 rounded-2xl p-5 space-y-2 relative overflow-hidden hover:border-[#C48422]/60"
                     >
-                      {ms.year}
-                    </div>
-                    <h4 className="text-base font-bold text-stone-900">{ms.title[lang]}</h4>
-                    <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                      {ms.description[lang]}
-                    </p>
-                  </div>
+                      <div
+                        className={`text-sm font-bold font-mono tabular-nums ${
+                          idx % 2 === 0 ? 'text-[#0D5C54]' : 'text-[#9E2A2B]'
+                        }`}
+                      >
+                        {ms.year}
+                      </div>
+                      <h4 className="text-base font-bold text-stone-900">{ms.title[lang]}</h4>
+                      <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                        {ms.description[lang]}
+                      </p>
+                    </TiltCard3D>
+                  </ScrollReveal>
                 ))}
               </div>
             </div>
@@ -575,81 +675,94 @@ export default function App() {
 
             {/* Projects Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredProjects.map((project) => (
-                <div
+              {filteredProjects.map((project, idx) => (
+                <ScrollReveal
                   key={project.id}
-                  className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/60 transition-colors"
+                  delayMs={idx * 65}
+                  disabled={dataSaver}
+                  className="flex"
                 >
-                  <div>
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3EDE2]">
-                      <ResilientImage
-                        src={project.imageUrl || ''}
-                        alt={project.title[lang]}
-                        fallbackTitle={project.title[lang]}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="p-6 space-y-3">
-                      <div className="text-xs text-stone-500 flex flex-wrap items-center gap-2">
-                        <span
-                          className={`font-semibold ${
-                            project.status === 'active' ? 'text-[#0D5C54]' : 'text-stone-600'
-                          }`}
-                        >
-                          {project.status === 'active'
-                            ? t.projects.statusActive
-                            : t.projects.statusCompleted}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">{project.period}</span>
+                  <TiltCard3D
+                    glowTone="emerald"
+                    disabled={dataSaver}
+                    className="w-full group bg-[#FAF7F2] border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/60"
+                  >
+                    <div>
+                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3EDE2]">
+                        <ResilientImage
+                          src={project.imageUrl || ''}
+                          alt={project.title[lang]}
+                          fallbackTitle={project.title[lang]}
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                        />
                       </div>
-                      <h3 className="text-lg font-bold text-stone-900 font-editorial leading-snug">
-                        {project.title[lang]}
-                      </h3>
-                      <p className="text-sm text-stone-600 leading-relaxed">
-                        {project.summary[lang]}
-                      </p>
+                      <div className="p-6 space-y-3">
+                        <div className="text-xs text-stone-500 flex flex-wrap items-center gap-2">
+                          <span
+                            className={`font-semibold ${
+                              project.status === 'active' ? 'text-[#0D5C54]' : 'text-stone-600'
+                            }`}
+                          >
+                            {project.status === 'active'
+                              ? t.projects.statusActive
+                              : t.projects.statusCompleted}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">{project.period}</span>
+                        </div>
+                        <h3 className="text-lg font-bold text-stone-900 font-editorial leading-snug group-hover:text-[#0D5C54] transition-colors">
+                          {project.title[lang]}
+                        </h3>
+                        <p className="text-sm text-stone-600 leading-relaxed">
+                          {project.summary[lang]}
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="px-6 pb-6 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProject(project)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] cursor-pointer"
-                    >
-                      <span>{t.projects.detailsBtn}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+                    <div className="px-6 pb-6 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProject(project)}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] cursor-pointer"
+                      >
+                        <span>{t.projects.detailsBtn}</span>
+                        <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                      </button>
+                    </div>
+                  </TiltCard3D>
+                </ScrollReveal>
               ))}
             </div>
 
             {/* Featured Announcement: English Access Scholarship 2026–2028 */}
-            <div className="relative overflow-hidden bg-tajik-emerald-deep text-white rounded-2xl border border-[#0D5C54]">
-              <SuzaniRibbon variant="dark" />
-              <div className="text-white">
-                <GirehLattice className="opacity-35" />
-              </div>
+            <ScrollReveal disabled={dataSaver}>
+              <div className="relative overflow-hidden bg-tajik-emerald-deep text-white rounded-2xl border border-[#0D5C54]">
+                <SuzaniRibbon variant="dark" />
+                <ParallaxLayer
+                  speed={0.08}
+                  disabled={dataSaver}
+                  className="pointer-events-none absolute inset-0 text-white"
+                >
+                  <GirehLattice className="opacity-35" />
+                </ParallaxLayer>
 
-              <div className="relative p-6 sm:p-10 space-y-6">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/15 pb-6">
-                  <div>
-                    <p className="text-xs font-semibold text-[#F5C15C] mb-1.5">
-                      {t.projects.accessSubtitle}
-                    </p>
-                    <h3 className="text-2xl sm:text-3xl font-bold font-editorial">
-                      {t.projects.accessTitle}
-                    </h3>
+                <div className="relative p-6 sm:p-10 space-y-6">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/15 pb-6">
+                    <div>
+                      <p className="text-xs font-semibold text-[#F5C15C] mb-1.5">
+                        {t.projects.accessSubtitle}
+                      </p>
+                      <h3 className="text-2xl sm:text-3xl font-bold font-editorial">
+                        {t.projects.accessTitle}
+                      </h3>
+                    </div>
+                    <a
+                      href="#contacts"
+                      className="btn-tajik-sheen btn-gold-glow inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold text-stone-950 bg-[#F5C15C] hover:bg-[#e5b04a] rounded-xl whitespace-nowrap shrink-0 self-start"
+                    >
+                      {t.nav.contactBtn}
+                    </a>
                   </div>
-                  <a
-                    href="#contacts"
-                    className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold text-stone-950 bg-[#F5C15C] hover:bg-[#e5b04a] rounded-xl transition-colors whitespace-nowrap shrink-0 self-start"
-                  >
-                    {t.nav.contactBtn}
-                  </a>
-                </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="bg-white/[0.06] border border-white/15 rounded-xl p-5 space-y-2.5">
@@ -680,6 +793,7 @@ export default function App() {
                 </p>
               </div>
             </div>
+            </ScrollReveal>
           </div>
         </section>
 
@@ -741,48 +855,58 @@ export default function App() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {filteredNews.map((item) => (
-                  <article
+                {filteredNews.map((item, idx) => (
+                  <ScrollReveal
                     key={item.id}
-                    className="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/60 transition-colors"
+                    delayMs={idx * 70}
+                    disabled={dataSaver}
+                    className="flex"
                   >
-                    <div>
-                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#F3EDE2]">
-                        <ResilientImage
-                          src={item.imageUrl}
-                          alt={getArticleTitle(item)}
-                          fallbackTitle={getArticleTitle(item)}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="p-6 space-y-3">
-                        <div className="text-xs text-stone-500 flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#0D5C54]">
-                            {t.news.categories[item.category]}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">{item.date}</span>
+                    <TiltCard3D
+                      glowTone="gold"
+                      disabled={dataSaver}
+                      className="w-full group bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/60"
+                    >
+                      <article className="flex flex-col justify-between h-full">
+                        <div>
+                          <div className="aspect-[16/10] w-full overflow-hidden bg-[#F3EDE2]">
+                            <ResilientImage
+                              src={item.imageUrl}
+                              alt={getArticleTitle(item)}
+                              fallbackTitle={getArticleTitle(item)}
+                              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                            />
+                          </div>
+                          <div className="p-6 space-y-3">
+                            <div className="text-xs text-stone-500 flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-[#0D5C54]">
+                                {t.news.categories[item.category]}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">{item.date}</span>
+                            </div>
+                            <h3 className="text-xl font-bold text-stone-900 font-editorial leading-snug group-hover:text-[#0D5C54] transition-colors">
+                              {getArticleTitle(item)}
+                            </h3>
+                            <p className="text-sm text-stone-600 leading-relaxed">
+                              {getArticleExcerpt(item)}
+                            </p>
+                          </div>
                         </div>
-                        <h3 className="text-xl font-bold text-stone-900 font-editorial leading-snug">
-                          {getArticleTitle(item)}
-                        </h3>
-                        <p className="text-sm text-stone-600 leading-relaxed">
-                          {getArticleExcerpt(item)}
-                        </p>
-                      </div>
-                    </div>
 
-                    <div className="px-6 pb-6 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedArticle(item)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C48422] hover:text-[#9E2A2B] cursor-pointer"
-                      >
-                        <span>{t.news.readMore}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </article>
+                        <div className="px-6 pb-6 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedArticle(item)}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C48422] hover:text-[#9E2A2B] cursor-pointer"
+                          >
+                            <span>{t.news.readMore}</span>
+                            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                          </button>
+                        </div>
+                      </article>
+                    </TiltCard3D>
+                  </ScrollReveal>
                 ))}
               </div>
             )}
@@ -847,7 +971,7 @@ export default function App() {
                           <span>{seg.label[lang]}</span>
                         </span>
                         <span className="text-xl font-bold font-editorial text-[#0D5C54] tabular-nums">
-                          {seg.percent}%
+                          <AnimatedCounter value={`${seg.percent}%`} disabled={dataSaver} />
                         </span>
                       </div>
                       <p className="text-xs text-stone-600 leading-relaxed">
@@ -858,75 +982,88 @@ export default function App() {
                 </div>
 
                 <p className="text-xs text-stone-500">{t.transparency.allocationNote}</p>
+
+                {/* Interactive Program Reach & Distribution Charts */}
+                <TransparencyCharts
+                  config={siteConfig}
+                  lang={lang}
+                  t={t}
+                  dataSaver={dataSaver}
+                />
               </div>
 
               {/* IOM / UN Annex X PSEA Partner Assessment Scorecard (July 28, 2025) */}
-              <div className="bg-[#FAF7F2] border border-stone-200 rounded-2xl overflow-hidden">
-                <SuzaniRibbon />
-                <div className="p-6 sm:p-8 space-y-6">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b border-stone-200">
-                    <div className="space-y-2 max-w-2xl">
-                      <div className="text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
-                        {t.pseaVerification.eyebrow}
-                      </div>
-                      <h3 className="text-xl sm:text-2xl font-bold font-editorial text-stone-900">
-                        {t.pseaVerification.title}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                        {t.pseaVerification.subtitle}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
-                      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0D5C54] text-white text-xs sm:text-sm font-bold shadow-xs">
-                        <Award className="w-4 h-4 text-[#F5C15C] shrink-0" />
-                        <span>{t.pseaVerification.scoreBadge}</span>
-                      </div>
-                      <span className="text-[11px] font-mono text-stone-600">
-                        {t.pseaVerification.assessedBy}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {IOM_PSEA_STANDARDS.map((std) => (
-                      <div
-                        key={std.id}
-                        className="bg-white border border-stone-200/90 rounded-xl p-4 space-y-2"
-                      >
-                        <div className="flex items-center justify-between text-xs font-mono text-[#0D5C54]">
-                          <span className="font-bold">0{std.number}</span>
-                          {std.verified && (
-                            <CheckCircle2 className="w-4 h-4 text-[#0D5C54] shrink-0" />
-                          )}
+              <ScrollReveal disabled={dataSaver}>
+                <div className="bg-[#FAF7F2] border border-stone-200 rounded-2xl overflow-hidden">
+                  <SuzaniRibbon />
+                  <div className="p-6 sm:p-8 space-y-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b border-stone-200">
+                      <div className="space-y-2 max-w-2xl">
+                        <div className="text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                          {t.pseaVerification.eyebrow}
                         </div>
-                        <h4 className="text-sm font-bold text-stone-900 leading-snug">
-                          {std.title[lang]}
-                        </h4>
-                        <p className="text-xs text-stone-600 leading-relaxed">
-                          {std.finding[lang]}
+                        <h3 className="text-xl sm:text-2xl font-bold font-editorial text-stone-900">
+                          {t.pseaVerification.title}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                          {t.pseaVerification.subtitle}
                         </p>
                       </div>
-                    ))}
-                  </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-stone-200/80">
-                    <span className="text-xs text-stone-600">
-                      Annex X · PSEA Implementing Partner Assessment · IOM Tajikistan
-                    </span>
-                    <a
-                      href={IOM_PSEA_PDF_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0D5C54] hover:bg-[#08443E] rounded-xl transition-colors"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>{t.pseaVerification.openPdfBtn}</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                      <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
+                        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0D5C54] text-white text-xs sm:text-sm font-bold shadow-xs">
+                          <Award className="w-4 h-4 text-[#F5C15C] shrink-0" />
+                          <AnimatedCounter
+                            value={t.pseaVerification.scoreBadge}
+                            disabled={dataSaver}
+                          />
+                        </div>
+                        <span className="text-[11px] font-mono text-stone-600">
+                          {t.pseaVerification.assessedBy}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {IOM_PSEA_STANDARDS.map((std) => (
+                        <div
+                          key={std.id}
+                          className="bg-white border border-stone-200/90 rounded-xl p-4 space-y-2 hover:border-[#0D5C54]/50 transition-colors"
+                        >
+                          <div className="flex items-center justify-between text-xs font-mono text-[#0D5C54]">
+                            <span className="font-bold">0{std.number}</span>
+                            {std.verified && (
+                              <CheckCircle2 className="w-4 h-4 text-[#0D5C54] shrink-0" />
+                            )}
+                          </div>
+                          <h4 className="text-sm font-bold text-stone-900 leading-snug">
+                            {std.title[lang]}
+                          </h4>
+                          <p className="text-xs text-stone-600 leading-relaxed">
+                            {std.finding[lang]}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-stone-200/80">
+                      <span className="text-xs text-stone-600">
+                        Annex X · PSEA Implementing Partner Assessment · IOM Tajikistan
+                      </span>
+                      <a
+                        href={IOM_PSEA_PDF_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-tajik-sheen btn-emerald-glow inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0D5C54] hover:bg-[#08443E] rounded-xl"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>{t.pseaVerification.openPdfBtn}</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </ScrollReveal>
 
               {/* Annual Reports 2023–2026 Download & Inspect Grid */}
               <div className="space-y-5">
@@ -938,50 +1075,59 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                  {ANNUAL_REPORTS.map((rep) => (
-                    <div
+                  {ANNUAL_REPORTS.map((rep, idx) => (
+                    <ScrollReveal
                       key={rep.year}
-                      className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-5 flex flex-col justify-between space-y-4 hover:border-[#0D5C54]/60 transition-colors"
+                      delayMs={idx * 55}
+                      disabled={dataSaver}
+                      className="flex"
                     >
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between text-xs font-mono text-stone-500">
-                          <span className="text-base font-bold text-[#0D5C54] tabular-nums">
-                            {rep.year}
-                          </span>
-                          <span>{rep.code}</span>
+                      <TiltCard3D
+                        glowTone="emerald"
+                        maxTilt={4.5}
+                        disabled={dataSaver}
+                        className="w-full bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-5 flex flex-col justify-between space-y-4 hover:border-[#0D5C54]/60"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between text-xs font-mono text-stone-500">
+                            <span className="text-base font-bold text-[#0D5C54] tabular-nums">
+                              {rep.year}
+                            </span>
+                            <span>{rep.code}</span>
+                          </div>
+                          <h4 className="text-sm font-bold text-stone-900 leading-snug">
+                            {rep.title[lang]}
+                          </h4>
+                          <p className="text-xs text-stone-600 leading-relaxed line-clamp-3">
+                            {rep.summary[lang]}
+                          </p>
+                          <div className="pt-2 border-t border-stone-200/80 flex items-center justify-between text-xs text-stone-600">
+                            <span>{t.transparency.beneficiariesLabel}:</span>
+                            <span className="font-bold text-stone-900 tabular-nums">
+                              {rep.beneficiaries}
+                            </span>
+                          </div>
                         </div>
-                        <h4 className="text-sm font-bold text-stone-900 leading-snug">
-                          {rep.title[lang]}
-                        </h4>
-                        <p className="text-xs text-stone-600 leading-relaxed line-clamp-3">
-                          {rep.summary[lang]}
-                        </p>
-                        <div className="pt-2 border-t border-stone-200/80 flex items-center justify-between text-xs text-stone-600">
-                          <span>{t.transparency.beneficiariesLabel}:</span>
-                          <span className="font-bold text-stone-900 tabular-nums">
-                            {rep.beneficiaries}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className="flex flex-col gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedReport(rep)}
-                          className="w-full py-2 px-3 text-xs font-semibold text-[#0D5C54] bg-white hover:bg-[#0D5C54]/10 border border-[#0D5C54]/30 rounded-lg transition-colors cursor-pointer"
-                        >
-                          {t.transparency.viewReportBtn}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => downloadAnnualReportSummary(rep, lang)}
-                          className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-medium text-stone-700 hover:text-stone-950 bg-white hover:bg-stone-100 border border-stone-200 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>{t.transparency.downloadReportBtn}</span>
-                        </button>
-                      </div>
-                    </div>
+                        <div className="flex flex-col gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedReport(rep)}
+                            className="btn-tajik-sheen w-full py-2 px-3 text-xs font-semibold text-[#0D5C54] bg-white hover:bg-[#0D5C54]/10 border border-[#0D5C54]/30 rounded-lg cursor-pointer"
+                          >
+                            {t.transparency.viewReportBtn}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => downloadAnnualReportSummary(rep, lang)}
+                            className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-medium text-stone-700 hover:text-stone-950 bg-white hover:bg-stone-100 border border-stone-200 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>{t.transparency.downloadReportBtn}</span>
+                          </button>
+                        </div>
+                      </TiltCard3D>
+                    </ScrollReveal>
                   ))}
                 </div>
               </div>
@@ -989,7 +1135,7 @@ export default function App() {
 
             {/* Authentic Historical Certificates Gallery */}
             <div className="space-y-8 pt-6 border-t border-stone-200">
-              <div className="max-w-2xl space-y-2">
+              <ScrollReveal disabled={dataSaver} className="max-w-2xl space-y-2">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#9E2A2B]">
                   <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
                   <span>{t.certificates.eyebrow}</span>
@@ -998,41 +1144,53 @@ export default function App() {
                   {t.certificates.title}
                 </h2>
                 <p className="text-sm sm:text-base text-stone-600">{t.certificates.subtitle}</p>
-              </div>
+              </ScrollReveal>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {INSTITUTIONAL_CERTIFICATES.map((cert) => (
-                  <button
+                {certificatesList.map((cert, idx) => (
+                  <ScrollReveal
                     key={cert.id}
-                    type="button"
-                    onClick={() => setSelectedCertificate(cert)}
-                    className="group text-left bg-[#FAF7F2] border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/70 hover:shadow-md transition-all cursor-pointer"
+                    delayMs={idx * 70}
+                    disabled={dataSaver}
+                    className="flex"
                   >
-                    <div>
-                      <OrientedCertificateImage
-                        src={cert.imageUrl}
-                        alt={cert.title[lang]}
-                        rotation={cert.rotation}
-                        className="w-full aspect-[4/3] border-b border-stone-200"
-                      />
-                      <div className="p-5 space-y-2">
-                        <div className="text-xs font-mono text-[#0D5C54] font-semibold">
-                          {cert.year} · {cert.issuer[lang]}
+                    <TiltCard3D
+                      glowTone="gold"
+                      disabled={dataSaver}
+                      className="w-full rounded-2xl flex"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCertificate(cert)}
+                        className="group w-full min-w-0 text-left bg-[#FAF7F2] border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/70 cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <OrientedCertificateImage
+                            src={cert.imageUrl}
+                            alt={cert.title[lang] || cert.title.ru}
+                            rotation={cert.rotation}
+                            className="w-full aspect-[4/3] border-b border-stone-200"
+                          />
+                          <div className="p-4 sm:p-5 space-y-2 min-w-0">
+                            <div className="text-xs font-mono text-[#0D5C54] font-semibold break-words">
+                              {cert.year} · {cert.issuer[lang] || cert.issuer.ru}
+                            </div>
+                            <h3 className="text-base font-bold text-stone-900 font-editorial leading-snug group-hover:text-[#0D5C54] transition-colors break-words">
+                              {cert.title[lang] || cert.title.ru}
+                            </h3>
+                            <p className="text-xs text-stone-600 leading-relaxed line-clamp-3 break-words">
+                              {cert.description[lang] || cert.description.ru}
+                            </p>
+                          </div>
                         </div>
-                        <h3 className="text-base font-bold text-stone-900 font-editorial leading-snug group-hover:text-[#0D5C54] transition-colors">
-                          {cert.title[lang]}
-                        </h3>
-                        <p className="text-xs text-stone-600 leading-relaxed line-clamp-3">
-                          {cert.description[lang]}
-                        </p>
-                      </div>
-                    </div>
 
-                    <div className="px-5 pb-5 pt-2 flex items-center gap-1.5 text-xs font-semibold text-[#C48422] group-hover:text-[#9E2A2B] transition-colors">
-                      <span>{t.certificates.inspectBtn}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
+                        <div className="px-4 sm:px-5 pb-5 pt-2 flex items-center gap-1.5 text-xs font-semibold text-[#C48422] group-hover:text-[#9E2A2B] transition-colors">
+                          <span>{t.certificates.inspectBtn}</span>
+                          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                        </div>
+                      </button>
+                    </TiltCard3D>
+                  </ScrollReveal>
                 ))}
               </div>
             </div>
@@ -1050,33 +1208,42 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {POLICY_DOCUMENTS.map((docItem) => (
-                  <div
+                {POLICY_DOCUMENTS.map((docItem, idx) => (
+                  <ScrollReveal
                     key={docItem.id}
-                    className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-6 flex flex-col justify-between space-y-5 hover:border-[#0D5C54]/60 transition-colors"
+                    delayMs={idx * 55}
+                    disabled={dataSaver}
+                    className="flex"
                   >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs font-mono text-stone-500">
-                        <span>{docItem.code}</span>
-                        <FileText className="w-4 h-4 text-[#0D5C54]" />
-                      </div>
-                      <h3 className="text-base font-bold text-stone-900 leading-snug">
-                        {docItem.title[lang]}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                        {docItem.summary[lang]}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPolicy(docItem)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] cursor-pointer"
+                    <TiltCard3D
+                      glowTone="emerald"
+                      maxTilt={4.5}
+                      disabled={dataSaver}
+                      className="w-full group bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-6 flex flex-col justify-between space-y-5 hover:border-[#0D5C54]/60"
                     >
-                      <span>{t.documents.viewDoc}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between text-xs font-mono text-stone-500">
+                          <span>{docItem.code}</span>
+                          <FileText className="w-4 h-4 text-[#0D5C54]" />
+                        </div>
+                        <h3 className="text-base font-bold text-stone-900 leading-snug">
+                          {docItem.title[lang]}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                          {docItem.summary[lang]}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPolicy(docItem)}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] cursor-pointer"
+                      >
+                        <span>{t.documents.viewDoc}</span>
+                        <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                      </button>
+                    </TiltCard3D>
+                  </ScrollReveal>
                 ))}
               </div>
             </div>
@@ -1315,7 +1482,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setPartnerModalOpen(true)}
-                className="inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-sm font-semibold text-white bg-[#C48422] hover:bg-[#A86F1A] rounded-xl transition-colors whitespace-nowrap shrink-0 self-start cursor-pointer"
+                className="btn-tajik-sheen btn-gold-glow inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-sm font-semibold text-white bg-[#C48422] hover:bg-[#A86F1A] rounded-xl whitespace-nowrap shrink-0 self-start cursor-pointer"
               >
                 <Handshake className="w-4 h-4" />
                 <span>{t.partnerModal.ctaBtn}</span>
@@ -1361,12 +1528,16 @@ export default function App() {
         {/* 8. DEDICATED CONFIDENTIAL FEEDBACK & WHISTLEBLOWING MECHANISM (PSEA / CRM) */}
         <section className="relative overflow-hidden bg-tajik-emerald-deep text-white border-b border-[#0D5C54]">
           <SuzaniRibbon variant="dark" />
-          <div className="text-white">
+          <ParallaxLayer
+            speed={0.08}
+            disabled={dataSaver}
+            className="pointer-events-none absolute inset-0 text-white"
+          >
             <GirehLattice className="opacity-35" />
-          </div>
+          </ParallaxLayer>
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-4">
+            <ScrollReveal disabled={dataSaver} className="lg:col-span-7 space-y-4">
               <p className="text-xs font-semibold tracking-wider uppercase text-[#F5C15C]">
                 {t.whistleblowing.eyebrow}
               </p>
@@ -1377,13 +1548,17 @@ export default function App() {
                 {t.whistleblowing.subtitle}
               </p>
               <p className="text-xs text-stone-300 leading-relaxed max-w-2xl">
-                {t.whistleblowing.officersNotice}
+                {lang === 'en'
+                  ? `Responsible PSEA focal points: ${siteConfig.pseaOfficers.en} (${siteConfig.pseaEmail}). Physical confidential complaint box: ${siteConfig.pseaDropbox.en}.`
+                  : lang === 'tj'
+                    ? `Шахсони масъули ПСЭН: ${siteConfig.pseaOfficers.tj} (${siteConfig.pseaEmail}). Қуттии махфии шикоятҳо: ${siteConfig.pseaDropbox.tj}.`
+                    : `Ответственные за ПСЭН: ${siteConfig.pseaOfficers.ru} (${siteConfig.pseaEmail}). Физический ящик обращений: ${siteConfig.pseaDropbox.ru}.`}
               </p>
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setWhistleblowingOpen(true)}
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-stone-950 bg-[#F5C15C] hover:bg-[#e5b04a] rounded-xl transition-colors cursor-pointer"
+                  className="btn-tajik-sheen btn-gold-glow inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-stone-950 bg-[#F5C15C] hover:bg-[#e5b04a] rounded-xl cursor-pointer"
                 >
                   <ShieldAlert className="w-4 h-4 shrink-0" />
                   <span>{t.whistleblowing.ctaButton}</span>
@@ -1391,13 +1566,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setPseaLeafletOpen(true)}
-                  className="inline-flex items-center gap-2 px-5 py-3.5 text-xs sm:text-sm font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl transition-colors cursor-pointer"
+                  className="btn-tajik-sheen inline-flex items-center gap-2 px-5 py-3.5 text-xs sm:text-sm font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl cursor-pointer"
                 >
                   <Printer className="w-4 h-4 shrink-0" />
                   <span>{t.whistleblowing.leafletBtn}</span>
                 </button>
               </div>
-            </div>
+            </ScrollReveal>
 
             <div className="lg:col-span-5 bg-white/[0.06] border border-white/15 rounded-2xl p-6 space-y-3.5">
               <div className="flex items-start gap-3 text-sm text-stone-100">
@@ -1412,9 +1587,9 @@ export default function App() {
                 <ShieldCheck className="w-5 h-5 text-[#F5C15C] shrink-0 mt-0.5" />
                 <span>{t.whistleblowing.guarantee3}</span>
               </div>
-              <div className="pt-3 border-t border-white/15 text-xs font-mono text-[#F5C15C] space-y-1">
-                <div>chashmaihayottj@gmail.com</div>
-                <div>+992 92 825 32 66</div>
+              <div className="pt-3 border-t border-white/15 text-xs font-mono text-[#F5C15C] space-y-1 break-all">
+                <div>{siteConfig.pseaEmail}</div>
+                <div>{siteConfig.contactPhone1}</div>
               </div>
             </div>
           </div>
@@ -1436,15 +1611,23 @@ export default function App() {
                 <p className="text-sm text-stone-200 leading-relaxed">{t.faq.urgentDesc}</p>
                 <div className="space-y-1.5 font-mono text-sm tabular-nums">
                   <div>
-                    <a href="tel:+992928253266" className="hover:underline">
-                      +992 92 825 32 66
+                    <a
+                      href={`tel:${siteConfig.contactPhone1.replace(/[^+\d]/g, '')}`}
+                      className="hover:underline"
+                    >
+                      {siteConfig.contactPhone1}
                     </a>
                   </div>
-                  <div>
-                    <a href="tel:+992921179991" className="hover:underline">
-                      +992 92 117 99 91
-                    </a>
-                  </div>
+                  {siteConfig.contactPhone2 && (
+                    <div>
+                      <a
+                        href={`tel:${siteConfig.contactPhone2.replace(/[^+\d]/g, '')}`}
+                        className="hover:underline"
+                      >
+                        {siteConfig.contactPhone2}
+                      </a>
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -1511,7 +1694,9 @@ export default function App() {
                     <div className="text-xs font-semibold text-stone-500 mb-0.5">
                       {t.contacts.addressLabel}
                     </div>
-                    <div className="text-stone-900 font-medium">{t.contacts.addressValue}</div>
+                    <div className="text-stone-900 font-medium">
+                      {siteConfig.contactAddress[lang] || t.contacts.addressValue}
+                    </div>
                   </div>
                 </div>
 
@@ -1522,8 +1707,8 @@ export default function App() {
                       {t.contacts.phoneLabel}
                     </div>
                     <div className="space-y-1 font-mono text-stone-900 tabular-nums">
-                      <div>+992 92 825 32 66</div>
-                      <div>+992 92 117 99 91</div>
+                      <div>{siteConfig.contactPhone1}</div>
+                      {siteConfig.contactPhone2 && <div>{siteConfig.contactPhone2}</div>}
                     </div>
                   </div>
                 </div>
@@ -1536,9 +1721,9 @@ export default function App() {
                     </div>
                     <div className="space-y-1 text-stone-900 break-all">
                       <div className="font-semibold text-[#0D5C54]">
-                        chashmaihayottj@gmail.com (PSEA)
+                        {siteConfig.pseaEmail} (PSEA)
                       </div>
-                      <div>ngo.chashmaihayot.tj@gmail.com</div>
+                      <div>{siteConfig.contactEmail}</div>
                       <div>rboboeva@gmail.com</div>
                       <div>marhabohon72@mail.ru</div>
                     </div>
@@ -1547,7 +1732,7 @@ export default function App() {
 
                 <div className="pt-4 border-t border-stone-100 text-xs text-stone-600 space-y-1">
                   <div className="font-semibold text-stone-900">{t.contacts.hoursLabel}</div>
-                  <div>{t.contacts.hoursValue}</div>
+                  <div>{siteConfig.workingHours[lang] || t.contacts.hoursValue}</div>
                 </div>
               </div>
 
@@ -1803,7 +1988,7 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={fbSubmitting}
-                      className="px-6 py-3 text-sm font-semibold text-white bg-[#C48422] hover:bg-[#A86F1A] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="btn-tajik-sheen btn-gold-glow px-6 py-3 text-sm font-semibold text-white bg-[#C48422] hover:bg-[#A86F1A] disabled:opacity-50 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {fbSubmitting ? t.contacts.submittingBtn : t.contacts.submitBtn}
                     </button>
@@ -1887,9 +2072,11 @@ export default function App() {
                     {t.footer.terms}
                   </button>
                 </li>
-                <li className="pt-2 font-mono text-stone-400 tabular-nums">+992 92 825 32 66</li>
-                <li className="text-stone-400">chashmaihayottj@gmail.com</li>
-                <li className="text-stone-400">ngo.chashmaihayot.tj@gmail.com</li>
+                <li className="pt-2 font-mono text-stone-400 tabular-nums">
+                  {siteConfig.contactPhone1}
+                </li>
+                <li className="text-stone-400 break-all">{siteConfig.pseaEmail}</li>
+                <li className="text-stone-400 break-all">{siteConfig.contactEmail}</li>
               </ul>
             </div>
           </div>
@@ -1991,7 +2178,9 @@ export default function App() {
       />
       <ConfidentialReportModal
         open={whistleblowingOpen}
+        lang={lang}
         t={t}
+        siteConfig={siteConfig}
         onClose={() => setWhistleblowingOpen(false)}
         onOpenLeaflet={() => {
           setWhistleblowingOpen(false);
@@ -2002,11 +2191,14 @@ export default function App() {
         open={pseaLeafletOpen}
         lang={lang}
         t={t}
+        siteConfig={siteConfig}
         onClose={() => setPseaLeafletOpen(false)}
       />
       <PartnerSupportModal
         open={partnerModalOpen}
+        lang={lang}
         t={t}
+        siteConfig={siteConfig}
         onClose={() => setPartnerModalOpen(false)}
       />
       <LegalNoticeModal kind={legalModal} lang={lang} onClose={() => setLegalModal(null)} />
@@ -2024,10 +2216,14 @@ export default function App() {
         newsList={newsList}
         partnersList={partnersList}
         teamList={teamList}
+        certificatesList={certificatesList}
+        siteConfig={siteConfig}
         dataSource={dataSource}
         onLocalRefresh={handleLocalRefresh}
         onPartnersRefresh={handlePartnersRefresh}
         onTeamRefresh={handleTeamRefresh}
+        onCertificatesRefresh={handleCertificatesRefresh}
+        onSiteConfigRefresh={handleSiteConfigRefresh}
       />
 
       <ChatAssistant

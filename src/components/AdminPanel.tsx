@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Award,
+  BarChart3,
   BookOpen,
   ChevronDown,
   ChevronUp,
@@ -14,6 +16,10 @@ import {
   Lock,
   LogOut,
   Plus,
+  RotateCcw,
+  RotateCw,
+  ShieldCheck,
+  Sliders,
   Trash2,
   Upload,
   X,
@@ -23,15 +29,20 @@ import { INITIAL_SEED_NEWS } from '../data/ngoData';
 import type { Translations } from '../data/translations';
 import {
   compressImageFile,
+  deleteCertificateItem,
   deleteNewsArticle,
   deletePartnerItem,
   deleteTeamMemberItem,
   fetchTeamPasscodeConfig,
+  processCertificateImageFile,
   processPartnerLogoFile,
   processTeamPhotoFile,
+  resetLocalSiteConfig,
+  saveCertificateItem,
   saveLocalNews,
   saveNewsArticle,
   savePartnerItem,
+  saveSiteConfig,
   saveTeamMemberItem,
   saveTeamPasscodeConfig,
   seedCloudNews,
@@ -39,15 +50,18 @@ import {
   updateFeedbackStatus,
 } from '../services/storageService';
 import type {
+  CertificateItem,
   FeedbackSubmission,
   Language,
   NewsArticle,
   NewsCategory,
   PartnerEmblemKey,
   PartnerItem,
+  SiteConfigData,
   TeamDepartment,
   TeamMemberItem,
 } from '../types';
+import { OrientedCertificateImage } from './Modals';
 import { PartnerLogo } from './PartnerEmblems';
 import { ResilientImage } from './ResilientImage';
 import { TEAM_DEPARTMENT_LABELS, TeamAvatar } from './TeamSection';
@@ -60,10 +74,14 @@ interface AdminPanelProps {
   newsList: NewsArticle[];
   partnersList: PartnerItem[];
   teamList: TeamMemberItem[];
+  certificatesList: CertificateItem[];
+  siteConfig: SiteConfigData;
   dataSource: 'firestore' | 'supabase' | 'local';
   onLocalRefresh: () => void;
   onPartnersRefresh: () => void;
   onTeamRefresh: () => void;
+  onCertificatesRefresh: () => void;
+  onSiteConfigRefresh: (config: SiteConfigData) => void;
 }
 
 const LOCAL_PASSCODE_KEY = 'chashmai_hayot_local_editor_hash_v1';
@@ -228,6 +246,28 @@ const TEAM_DEPARTMENT_OPTIONS: Array<{ value: TeamDepartment; label: string }> =
   { value: 'volunteers', label: 'Волонтёрский корпус' },
 ];
 
+const EMPTY_CERT_FORM: {
+  id: string;
+  year: string;
+  imageUrl: string;
+  rotation: 0 | 90 | 180 | 270;
+  sortOrder: number;
+  issuer: Record<Language, string>;
+  title: Record<Language, string>;
+  description: Record<Language, string>;
+} = {
+  id: '',
+  year: String(new Date().getFullYear()),
+  imageUrl: '',
+  rotation: 0,
+  sortOrder: 10,
+  issuer: { ru: '', tj: '', en: '' },
+  title: { ru: '', tj: '', en: '' },
+  description: { ru: '', tj: '', en: '' },
+};
+
+const CHART_COLOR_PRESETS = ['#0D5C54', '#C48422', '#1D3E6E', '#9E2A2B', '#0F766E', '#B45309'];
+
 export function AdminPanel({
   open,
   onClose,
@@ -236,10 +276,14 @@ export function AdminPanel({
   newsList,
   partnersList,
   teamList,
+  certificatesList,
+  siteConfig,
   dataSource,
   onLocalRefresh,
   onPartnersRefresh,
   onTeamRefresh,
+  onCertificatesRefresh,
+  onSiteConfigRefresh,
 }: AdminPanelProps) {
   const {
     user,
@@ -269,7 +313,13 @@ export function AdminPanel({
   const [showRotatePasscode, setShowRotatePasscode] = useState(false);
   const [newTeamPasscode, setNewTeamPasscode] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'news' | 'team' | 'partners' | 'feedback'>('news');
+  // Two-level workspace: Level 1 ('editor': News + Feedback), Level 2 ('admin': All 7 tabs)
+  const [workspaceRole, setWorkspaceRole] = useState<'editor' | 'admin'>(() =>
+    isAdmin ? 'admin' : 'editor'
+  );
+  const [activeTab, setActiveTab] = useState<
+    'news' | 'feedback' | 'metrics' | 'certificates' | 'team' | 'partners' | 'settings'
+  >('news');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -292,14 +342,46 @@ export function AdminPanel({
   const [teamLangTab, setTeamLangTab] = useState<Language>('ru');
   const [teamSaving, setTeamSaving] = useState(false);
 
+  // Certificates editor state
+  const [showCertForm, setShowCertForm] = useState(false);
+  const [editingCertId, setEditingCertId] = useState<string | null>(null);
+  const [certForm, setCertForm] = useState(EMPTY_CERT_FORM);
+  const [certLangTab, setCertLangTab] = useState<Language>('ru');
+  const [certSaving, setCertSaving] = useState(false);
+
+  // SiteConfig (Metrics + PSEA/Contacts/Copy) state
+  const [configDraft, setConfigDraft] = useState<SiteConfigData>(siteConfig);
+  const [configLangTab, setConfigLangTab] = useState<Language>('ru');
+  const [configSaving, setConfigSaving] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const jsonImportRef = useRef<HTMLInputElement | null>(null);
   const partnerLogoInputRef = useRef<HTMLInputElement | null>(null);
   const teamPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const certImageInputRef = useRef<HTMLInputElement | null>(null);
 
   const hasEditorAccess = hasCloudEditorAccess || localSessionUnlocked;
   const activeVerifier = cloudVerifier || localVerifier;
   const hasConfiguredPasscode = Boolean(activeVerifier);
+
+  // Automatically default to Level 2 ('admin') when authenticated with full Google Admin rights
+  useEffect(() => {
+    if (isAdmin) {
+      setWorkspaceRole('admin');
+    }
+  }, [isAdmin]);
+
+  // Keep active tab within Level 1 bounds when switched to Editor role
+  useEffect(() => {
+    if (workspaceRole === 'editor' && activeTab !== 'news' && activeTab !== 'feedback') {
+      setActiveTab('news');
+    }
+  }, [workspaceRole, activeTab]);
+
+  // Keep local draft synchronized when external siteConfig loads from Firestore
+  useEffect(() => {
+    setConfigDraft(siteConfig);
+  }, [siteConfig]);
 
   // Load shared team passcode hash from Firestore /settings/editor when panel opens
   useEffect(() => {
@@ -829,6 +911,138 @@ export function AdminPanel({
     }
   };
 
+  // --- Certificates CRUD Handlers ---
+  const openNewCertForm = () => {
+    setEditingCertId(null);
+    setCertForm({
+      ...EMPTY_CERT_FORM,
+      id: `cert-${Date.now()}`,
+      sortOrder: certificatesList.length + 1,
+      issuer: { ru: '', tj: '', en: '' },
+      title: { ru: '', tj: '', en: '' },
+      description: { ru: '', tj: '', en: '' },
+    });
+    setCertLangTab('ru');
+    setShowCertForm(true);
+  };
+
+  const openEditCertForm = (cert: CertificateItem) => {
+    setEditingCertId(cert.id);
+    setCertForm({
+      id: cert.id,
+      year: cert.year,
+      imageUrl: cert.imageUrl,
+      rotation: cert.rotation || 0,
+      sortOrder: cert.sortOrder ?? 10,
+      issuer: { ...cert.issuer },
+      title: { ...cert.title },
+      description: { ...cert.description },
+    });
+    setCertLangTab('ru');
+    setShowCertForm(true);
+  };
+
+  const handleCertImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await processCertificateImageFile(file);
+      setCertForm((prev) => ({ ...prev, imageUrl: compressed }));
+      setStatusBanner('Скан / фото сертификата оптимизирован и загружен.');
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Не удалось обработать изображение сертификата.');
+    }
+  };
+
+  const handleCopyCertRuToEmpty = () => {
+    setCertForm((prev) => {
+      const srcIssuer = prev.issuer.ru || prev.issuer.tj || prev.issuer.en;
+      const srcTitle = prev.title.ru || prev.title.tj || prev.title.en;
+      const srcDesc = prev.description.ru || prev.description.tj || prev.description.en;
+      return {
+        ...prev,
+        issuer: {
+          ru: prev.issuer.ru || srcIssuer,
+          tj: prev.issuer.tj || srcIssuer,
+          en: prev.issuer.en || srcIssuer,
+        },
+        title: {
+          ru: prev.title.ru || srcTitle,
+          tj: prev.title.tj || srcTitle,
+          en: prev.title.en || srcTitle,
+        },
+        description: {
+          ru: prev.description.ru || srcDesc,
+          tj: prev.description.tj || srcDesc,
+          en: prev.description.en || srcDesc,
+        },
+      };
+    });
+    setStatusBanner('Пустые языковые поля сертификата заполнены.');
+  };
+
+  const handleSaveCertificate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCertSaving(true);
+    setStatusBanner(null);
+    try {
+      const result = await saveCertificateItem(certForm, hasCloudEditorAccess);
+      onCertificatesRefresh();
+      setShowCertForm(false);
+      setEditingCertId(null);
+      setStatusBanner(
+        result.savedTo === 'firestore'
+          ? 'Сертификат сохранён в облаке Firestore и обновлён на сайте.'
+          : 'Сертификат сохранён локально в этом браузере.'
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка сохранения сертификата.');
+    } finally {
+      setCertSaving(false);
+    }
+  };
+
+  const handleDeleteCertificate = async (id: string) => {
+    try {
+      const deletedFrom = await deleteCertificateItem(id, hasCloudEditorAccess);
+      onCertificatesRefresh();
+      setStatusBanner(
+        deletedFrom === 'firestore'
+          ? 'Сертификат удалён из облака Firestore.'
+          : 'Сертификат удалён.'
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка удаления сертификата.');
+    }
+  };
+
+  // --- SiteConfig (Metrics, Charts & Settings) Handlers ---
+  const handleSaveSiteConfig = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setConfigSaving(true);
+    setStatusBanner(null);
+    try {
+      const result = await saveSiteConfig(configDraft, hasCloudEditorAccess);
+      onSiteConfigRefresh(result.config);
+      setStatusBanner(
+        result.savedTo === 'firestore'
+          ? 'Показатели, графики и настройки сайта сохранены в облаке Firestore.'
+          : 'Показатели и настройки сохранены локально в этом браузере.'
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Ошибка сохранения конфигурации сайта.');
+    } finally {
+      setConfigSaving(false);
+    }
+  };
+
+  const handleResetSiteConfig = () => {
+    const reset = resetLocalSiteConfig();
+    setConfigDraft(reset);
+    onSiteConfigRefresh(reset);
+    setStatusBanner('Настройки сброшены к исходным значениям. Нажмите «Сохранить» для синхронизации с облаком.');
+  };
+
   const getLocalizedTitle = (item: NewsArticle) =>
     lang === 'tj' ? item.titleTj : lang === 'en' ? item.titleEn : item.titleRu;
 
@@ -841,14 +1055,19 @@ export function AdminPanel({
   const getLocalizedTeamRole = (item: TeamMemberItem) =>
     lang === 'tj' ? item.roleTj : lang === 'en' ? item.roleEn : item.roleRu;
 
+  const aidPercentSum = configDraft.aidCategories.reduce(
+    (sum, item) => sum + (Number(item.percent) || 0),
+    0
+  );
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={t.admin.title}
     >
-      <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden">
+      <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden animate-modal-panel">
         {/* Top Bar */}
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-4 shrink-0">
           <div>
@@ -1155,13 +1374,59 @@ export function AdminPanel({
                 )}
               </div>
 
+              {/* Two-Level Role Switcher (Editor vs Administrator) */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-xs">
+                  <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-800 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-slate-900">
+                      {workspaceRole === 'admin'
+                        ? t.admin.roleAdminLabel
+                        : t.admin.roleEditorLabel}
+                    </div>
+                    <div className="text-slate-500">
+                      {workspaceRole === 'admin'
+                        ? t.admin.roleAdminDesc
+                        : t.admin.roleEditorDesc}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceRole('editor')}
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                      workspaceRole === 'editor'
+                        ? 'bg-white text-teal-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t.admin.roleEditorLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceRole('admin')}
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                      workspaceRole === 'admin'
+                        ? 'bg-teal-800 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t.admin.roleAdminLabel}
+                  </button>
+                </div>
+              </div>
+
               {/* Sub-navigation + Actions */}
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
                   <button
                     type="button"
                     onClick={() => setActiveTab('news')}
-                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'news' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
                     }`}
                   >
@@ -1169,28 +1434,8 @@ export function AdminPanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('team')}
-                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                      activeTab === 'team' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    {t.admin.tabTeam} ({teamList.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('partners')}
-                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                      activeTab === 'partners'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    {t.admin.tabPartners} ({partnersList.length})
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setActiveTab('feedback')}
-                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'feedback'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600'
@@ -1198,6 +1443,64 @@ export function AdminPanel({
                   >
                     {t.admin.tabFeedback} ({feedbackList.length})
                   </button>
+
+                  {workspaceRole === 'admin' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('metrics')}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                          activeTab === 'metrics'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600'
+                        }`}
+                      >
+                        {t.admin.tabMetrics}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('certificates')}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                          activeTab === 'certificates'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600'
+                        }`}
+                      >
+                        {t.admin.tabCertificates} ({certificatesList.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('team')}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                          activeTab === 'team' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        }`}
+                      >
+                        {t.admin.tabTeam} ({teamList.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('partners')}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                          activeTab === 'partners'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600'
+                        }`}
+                      >
+                        {t.admin.tabPartners} ({partnersList.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('settings')}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                          activeTab === 'settings'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600'
+                        }`}
+                      >
+                        {t.admin.tabSettings}
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 {activeTab === 'news' && (
@@ -1249,7 +1552,7 @@ export function AdminPanel({
                   </div>
                 )}
 
-                {activeTab === 'team' && (
+                {workspaceRole === 'admin' && activeTab === 'team' && (
                   <button
                     type="button"
                     onClick={openNewTeamForm}
@@ -1260,7 +1563,7 @@ export function AdminPanel({
                   </button>
                 )}
 
-                {activeTab === 'partners' && (
+                {workspaceRole === 'admin' && activeTab === 'partners' && (
                   <button
                     type="button"
                     onClick={openNewPartnerForm}
@@ -1268,6 +1571,17 @@ export function AdminPanel({
                   >
                     <Plus className="w-4 h-4" />
                     <span>+ Добавить партнёра</span>
+                  </button>
+                )}
+
+                {workspaceRole === 'admin' && activeTab === 'certificates' && (
+                  <button
+                    type="button"
+                    onClick={openNewCertForm}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>+ Добавить сертификат</span>
                   </button>
                 )}
               </div>
@@ -2279,6 +2593,1094 @@ export function AdminPanel({
                     ))}
                   </div>
                 </div>
+              )}
+
+              {/* Metrics & Interactive Charts Tab (Level 2 Admin) */}
+              {workspaceRole === 'admin' && activeTab === 'metrics' && (
+                <form onSubmit={(e) => void handleSaveSiteConfig(e)} className="space-y-6">
+                  {/* Headline Beneficiaries KPI */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <BarChart3 className="w-5 h-5 text-teal-800" />
+                        <h3 className="text-base font-bold text-slate-900">
+                          Ключевой счётчик бенефициаров и графики прозрачности
+                        </h3>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={configSaving}
+                        className="px-5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                      >
+                        {configSaving ? 'Сохранение...' : 'Сохранить показатели и графики'}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Отображаемое число бенефициаров на главной (например: 2 500+)
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={40}
+                          value={configDraft.beneficiariesCount}
+                          onChange={(e) =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              beneficiariesCount: e.target.value,
+                            }))
+                          }
+                          className="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-lg"
+                        />
+                      </div>
+                      <div className="text-xs text-slate-500 leading-relaxed">
+                        Рекомендуемый реалистичный диапазон организации: от 1 000 до 3 000 бенефициаров. Значение мгновенно обновляется в шапке и в разделе прозрачности.
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Yearly Reach Bar Chart CRUD */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-slate-900">
+                        1. Динамика охвата по годам (Столбчатый график)
+                      </h4>
+                      {configDraft.yearlyReach.length < 12 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              yearlyReach: [
+                                ...prev.yearlyReach,
+                                {
+                                  year: String(2021 + prev.yearlyReach.length),
+                                  count: 2500,
+                                },
+                              ],
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Добавить год</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                      {configDraft.yearlyReach.map((pt, idx) => (
+                        <div
+                          key={`${idx}-${pt.year}`}
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-end gap-2"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              Год
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={16}
+                              value={pt.year}
+                              onChange={(e) =>
+                                setConfigDraft((prev) => ({
+                                  ...prev,
+                                  yearlyReach: prev.yearlyReach.map((row, i) =>
+                                    i === idx ? { ...row, year: e.target.value } : row
+                                  ),
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              Человек
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={100000}
+                              value={pt.count}
+                              onChange={(e) =>
+                                setConfigDraft((prev) => ({
+                                  ...prev,
+                                  yearlyReach: prev.yearlyReach.map((row, i) =>
+                                    i === idx ? { ...row, count: Number(e.target.value) || 0 } : row
+                                  ),
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                            />
+                          </div>
+                          {configDraft.yearlyReach.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfigDraft((prev) => ({
+                                  ...prev,
+                                  yearlyReach: prev.yearlyReach.filter((_, i) => i !== idx),
+                                }))
+                              }
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                              title="Удалить год"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Aid Categories Donut Chart CRUD */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900">
+                          2. Направления помощи (Круговая диаграмма)
+                        </h4>
+                        <p className="text-xs text-slate-500">
+                          Сумма процентов:{' '}
+                          <span
+                            className={`font-bold ${
+                              aidPercentSum === 100 ? 'text-teal-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {aidPercentSum}%
+                          </span>{' '}
+                          (рекомендуется 100%)
+                        </p>
+                      </div>
+                      {configDraft.aidCategories.length < 10 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              aidCategories: [
+                                ...prev.aidCategories,
+                                {
+                                  id: `cat-${Date.now()}`,
+                                  percent: 10,
+                                  count: 250,
+                                  color: CHART_COLOR_PRESETS[prev.aidCategories.length % CHART_COLOR_PRESETS.length],
+                                  label: {
+                                    ru: 'Новое направление',
+                                    tj: 'Самти нав',
+                                    en: 'New Program Direction',
+                                  },
+                                },
+                              ],
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Добавить сектор</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      {configDraft.aidCategories.map((cat, idx) => (
+                        <div
+                          key={cat.id}
+                          className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+                        >
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Название (RU)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={cat.label.ru}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    aidCategories: prev.aidCategories.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, label: { ...item.label, ru: e.target.value } }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Ном (TJ)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={cat.label.tj}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    aidCategories: prev.aidCategories.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, label: { ...item.label, tj: e.target.value } }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Label (EN)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={cat.label.en}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    aidCategories: prev.aidCategories.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, label: { ...item.label, en: e.target.value } }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-end gap-3">
+                            <div className="w-28">
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Доля (%)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                value={cat.percent}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    aidCategories: prev.aidCategories.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, percent: Math.min(100, Math.max(0, Number(e.target.value) || 0)) }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div className="w-32">
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Кол-во человек
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={100000}
+                                value={cat.count}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    aidCategories: prev.aidCategories.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, count: Math.max(0, Number(e.target.value) || 0) }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Цвет
+                              </label>
+                              <input
+                                type="color"
+                                value={cat.color}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    aidCategories: prev.aidCategories.map((item, i) =>
+                                      i === idx ? { ...item, color: e.target.value } : item
+                                    ),
+                                  }))
+                                }
+                                className="h-8 w-12 rounded border border-slate-300 bg-white cursor-pointer"
+                              />
+                            </div>
+                            {configDraft.aidCategories.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    aidCategories: prev.aidCategories.filter((_, i) => i !== idx),
+                                  }))
+                                }
+                                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Удалить</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* District Distribution Horizontal Bars CRUD */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-slate-900">
+                        3. География по городам и районам (Горизонтальная диаграмма)
+                      </h4>
+                      {configDraft.districtDistribution.length < 14 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              districtDistribution: [
+                                ...prev.districtDistribution,
+                                {
+                                  id: `dist-${Date.now()}`,
+                                  count: 180,
+                                  color: CHART_COLOR_PRESETS[prev.districtDistribution.length % CHART_COLOR_PRESETS.length],
+                                  label: {
+                                    ru: 'Новый район',
+                                    tj: 'Ноҳияи нав',
+                                    en: 'New District',
+                                  },
+                                },
+                              ],
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Добавить район</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      {configDraft.districtDistribution.map((dist, idx) => (
+                        <div
+                          key={dist.id}
+                          className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+                        >
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Район / кластер (RU)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={dist.label.ru}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, label: { ...item.label, ru: e.target.value } }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Ноҳия (TJ)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={dist.label.tj}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, label: { ...item.label, tj: e.target.value } }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                District (EN)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={dist.label.en}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, label: { ...item.label, en: e.target.value } }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-end gap-3">
+                            <div className="w-36">
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Охват (чел.)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={100000}
+                                value={dist.count}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, count: Math.max(0, Number(e.target.value) || 0) }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Цвет
+                              </label>
+                              <input
+                                type="color"
+                                value={dist.color}
+                                onChange={(e) =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.map((item, i) =>
+                                      i === idx ? { ...item, color: e.target.value } : item
+                                    ),
+                                  }))
+                                }
+                                className="h-8 w-12 rounded border border-slate-300 bg-white cursor-pointer"
+                              />
+                            </div>
+                            {configDraft.districtDistribution.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfigDraft((prev) => ({
+                                    ...prev,
+                                    districtDistribution: prev.districtDistribution.filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  }))
+                                }
+                                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Удалить</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="pt-2 flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={configSaving}
+                        className="px-6 py-2.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                      >
+                        {configSaving ? 'Сохранение...' : 'Сохранить показатели и графики'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              {/* Certificates CRUD Tab (Level 2 Admin) */}
+              {workspaceRole === 'admin' && activeTab === 'certificates' && (
+                <div className="space-y-4">
+                  {showCertForm && (
+                    <form
+                      onSubmit={handleSaveCertificate}
+                      className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                        <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                          <Award className="w-4 h-4 text-amber-600" />
+                          <span>
+                            {editingCertId ? 'Редактировать сертификат' : 'Новый сертификат / награда'}
+                          </span>
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={handleCopyCertRuToEmpty}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg cursor-pointer"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          <span>Заполнить пустые поля TJ / EN</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center p-4 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="h-40 w-full rounded-xl overflow-hidden bg-white border border-slate-200">
+                          {certForm.imageUrl ? (
+                            <OrientedCertificateImage
+                              src={certForm.imageUrl}
+                              alt="Certificate preview"
+                              rotation={certForm.rotation}
+                              className="w-full h-full"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
+                              Скан не загружен
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => certImageInputRef.current?.click()}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-teal-800 bg-white border border-teal-300 hover:bg-teal-50 rounded-lg cursor-pointer"
+                            >
+                              <ImageIcon className="w-4 h-4" />
+                              <span>Загрузить фото / скан сертификата</span>
+                            </button>
+                            <input
+                              ref={certImageInputRef}
+                              type="file"
+                              accept="image/*"
+                              onChange={handleCertImageUpload}
+                              className="hidden"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1">
+                              <RotateCw className="w-3.5 h-3.5" />
+                              <span>Поворот скана:</span>
+                            </span>
+                            {([0, 90, 180, 270] as const).map((deg) => (
+                              <button
+                                key={deg}
+                                type="button"
+                                onClick={() => setCertForm((prev) => ({ ...prev, rotation: deg }))}
+                                className={`px-2.5 py-1 text-xs font-semibold rounded-lg border cursor-pointer ${
+                                  certForm.rotation === deg
+                                    ? 'bg-teal-800 text-white border-teal-800'
+                                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                                }`}
+                              >
+                                {deg}°
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Год
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                maxLength={24}
+                                value={certForm.year}
+                                onChange={(e) =>
+                                  setCertForm((prev) => ({ ...prev, year: e.target.value }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Порядок показа
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={999}
+                                value={certForm.sortOrder}
+                                onChange={(e) =>
+                                  setCertForm((prev) => ({
+                                    ...prev,
+                                    sortOrder: Number(e.target.value) || 1,
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                URL / путь изображения (если без загрузки)
+                              </label>
+                              <input
+                                type="text"
+                                value={certForm.imageUrl}
+                                onChange={(e) =>
+                                  setCertForm((prev) => ({ ...prev, imageUrl: e.target.value }))
+                                }
+                                placeholder="./assets/..."
+                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-fit">
+                        {(['ru', 'tj', 'en'] as Language[]).map((code) => (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => setCertLangTab(code)}
+                            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
+                              certLangTab === code
+                                ? 'bg-white text-teal-800 shadow-xs'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            {code === 'ru' ? 'Русский' : code === 'tj' ? 'Тоҷикӣ' : 'English'}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Название сертификата ({certLangTab.toUpperCase()})
+                          </label>
+                          <input
+                            type="text"
+                            required={certLangTab === 'ru'}
+                            maxLength={240}
+                            value={certForm.title[certLangTab]}
+                            onChange={(e) =>
+                              setCertForm((prev) => ({
+                                ...prev,
+                                title: { ...prev.title, [certLangTab]: e.target.value },
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Организация-эмитент ({certLangTab.toUpperCase()})
+                          </label>
+                          <input
+                            type="text"
+                            required={certLangTab === 'ru'}
+                            maxLength={240}
+                            value={certForm.issuer[certLangTab]}
+                            onChange={(e) =>
+                              setCertForm((prev) => ({
+                                ...prev,
+                                issuer: { ...prev.issuer, [certLangTab]: e.target.value },
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Описание ({certLangTab.toUpperCase()})
+                          </label>
+                          <textarea
+                            rows={3}
+                            required={certLangTab === 'ru'}
+                            maxLength={2000}
+                            value={certForm.description[certLangTab]}
+                            onChange={(e) =>
+                              setCertForm((prev) => ({
+                                ...prev,
+                                description: { ...prev.description, [certLangTab]: e.target.value },
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCertForm(false);
+                            setEditingCertId(null);
+                          }}
+                          className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                        >
+                          {t.admin.cancelBtn}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={certSaving}
+                          className="px-5 py-2.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                        >
+                          {certSaving ? 'Сохранение...' : 'Сохранить сертификат'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className="space-y-3">
+                    {certificatesList.map((cert) => (
+                      <div
+                        key={cert.id}
+                        className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-20 h-16 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-stone-50">
+                            <OrientedCertificateImage
+                              src={cert.imageUrl}
+                              alt={cert.title[lang] || cert.title.ru}
+                              rotation={cert.rotation}
+                              className="w-full h-full"
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-xs font-semibold text-amber-700">
+                              {cert.year} · #{cert.sortOrder ?? 1}
+                            </div>
+                            <h4 className="text-sm font-bold text-slate-900 truncate">
+                              {cert.title[lang] || cert.title.ru}
+                            </h4>
+                            <div className="text-xs text-slate-500 truncate">
+                              {cert.issuer[lang] || cert.issuer.ru}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditCertForm(cert)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Редактировать</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteCertificate(cert.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Удалить</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Settings: PSEA Officers, Contacts & Hero/About Copy (Level 2 Admin) */}
+              {workspaceRole === 'admin' && activeTab === 'settings' && (
+                <form onSubmit={(e) => void handleSaveSiteConfig(e)} className="space-y-6">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                      <div className="flex items-center gap-2">
+                        <Sliders className="w-5 h-5 text-teal-800" />
+                        <h3 className="text-base font-bold text-slate-900">
+                          Настройки ПСЭН, контактов и ключевых текстов сайта
+                        </h3>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleResetSiteConfig}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Сбросить к исходным текстам</span>
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={configSaving}
+                          className="px-5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                        >
+                          {configSaving ? 'Сохранение...' : 'Сохранить настройки'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Language Switch for Localized Fields */}
+                    <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-fit">
+                      {(['ru', 'tj', 'en'] as Language[]).map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => setConfigLangTab(code)}
+                          className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
+                            configLangTab === code
+                              ? 'bg-white text-teal-800 shadow-xs'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          {code === 'ru' ? 'Русский' : code === 'tj' ? 'Тоҷикӣ' : 'English'}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Section A: PSEA Focal Points */}
+                    <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-3">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                        Канал конфиденциальных сообщений и ПСЭН (Whistleblowing)
+                      </h4>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Ответственные за ПСЭН ({configLangTab.toUpperCase()})
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={240}
+                            value={configDraft.pseaOfficers[configLangTab]}
+                            onChange={(e) =>
+                              setConfigDraft((prev) => ({
+                                ...prev,
+                                pseaOfficers: {
+                                  ...prev.pseaOfficers,
+                                  [configLangTab]: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Конфиденциальный E-mail ПСЭН
+                          </label>
+                          <input
+                            type="email"
+                            maxLength={160}
+                            value={configDraft.pseaEmail}
+                            onChange={(e) =>
+                              setConfigDraft((prev) => ({ ...prev, pseaEmail: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Физический ящик обращений ({configLangTab.toUpperCase()})
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={configDraft.pseaDropbox[configLangTab]}
+                          onChange={(e) =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              pseaDropbox: {
+                                ...prev.pseaDropbox,
+                                [configLangTab]: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Section B: Public Contacts */}
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        Официальные контакты и график работы
+                      </h4>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Телефон 1 (основной)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={40}
+                            value={configDraft.contactPhone1}
+                            onChange={(e) =>
+                              setConfigDraft((prev) => ({ ...prev, contactPhone1: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Телефон 2 (дополнительный)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={40}
+                            value={configDraft.contactPhone2}
+                            onChange={(e) =>
+                              setConfigDraft((prev) => ({ ...prev, contactPhone2: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Основной E-mail организации
+                          </label>
+                          <input
+                            type="email"
+                            maxLength={160}
+                            value={configDraft.contactEmail}
+                            onChange={(e) =>
+                              setConfigDraft((prev) => ({ ...prev, contactEmail: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Адрес офиса ({configLangTab.toUpperCase()})
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={300}
+                            value={configDraft.contactAddress[configLangTab]}
+                            onChange={(e) =>
+                              setConfigDraft((prev) => ({
+                                ...prev,
+                                contactAddress: {
+                                  ...prev.contactAddress,
+                                  [configLangTab]: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            График работы ({configLangTab.toUpperCase()})
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={180}
+                            value={configDraft.workingHours[configLangTab]}
+                            onChange={(e) =>
+                              setConfigDraft((prev) => ({
+                                ...prev,
+                                workingHours: {
+                                  ...prev.workingHours,
+                                  [configLangTab]: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Section C: Hero & About Lead Texts */}
+                    <div className="p-4 rounded-xl bg-teal-50/50 border border-teal-200/80 space-y-3">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-teal-900">
+                        Ключевые заголовки «Главная» и «О нас» ({configLangTab.toUpperCase()})
+                      </h4>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Главный заголовок (Hero Title · {configLangTab.toUpperCase()})
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={configDraft.heroTitle[configLangTab]}
+                          onChange={(e) =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              heroTitle: { ...prev.heroTitle, [configLangTab]: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Подзаголовок миссии (Hero Subtitle · {configLangTab.toUpperCase()})
+                        </label>
+                        <textarea
+                          rows={2}
+                          maxLength={1000}
+                          value={configDraft.heroSubtitle[configLangTab]}
+                          onChange={(e) =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              heroSubtitle: {
+                                ...prev.heroSubtitle,
+                                [configLangTab]: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Вводный текст раздела «О нас» (About Lead · {configLangTab.toUpperCase()})
+                        </label>
+                        <textarea
+                          rows={2}
+                          maxLength={1000}
+                          value={configDraft.aboutLead[configLangTab]}
+                          onChange={(e) =>
+                            setConfigDraft((prev) => ({
+                              ...prev,
+                              aboutLead: { ...prev.aboutLead, [configLangTab]: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={configSaving}
+                        className="px-6 py-2.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                      >
+                        {configSaving ? 'Сохранение...' : 'Сохранить настройки'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
               )}
 
               {/* Feedback & Anonymous Reports Tab */}

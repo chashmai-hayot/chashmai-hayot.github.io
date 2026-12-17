@@ -253,6 +253,199 @@
         "contactEmail", "contactPhone", "photoUrl",
         "initials", "sortOrder", "createdAt", "updatedAt"
       ]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Institutional certificate, letter of appreciation, or accreditation record",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "year": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "imageUrl": { "type": "string", "maxLength": 350000 },
+        "rotation": { "type": "number", "enum": [0, 90, 180, 270] },
+        "sortOrder": { "type": "number" },
+        "issuer": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 2, "maxLength": 240 },
+            "tj": { "type": "string", "minLength": 2, "maxLength": 240 },
+            "en": { "type": "string", "minLength": 2, "maxLength": 240 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 2, "maxLength": 240 },
+            "tj": { "type": "string", "minLength": 2, "maxLength": 240 },
+            "en": { "type": "string", "minLength": 2, "maxLength": 240 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "description": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 2, "maxLength": 2000 },
+            "tj": { "type": "string", "minLength": 2, "maxLength": 2000 },
+            "en": { "type": "string", "minLength": 2, "maxLength": 2000 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "year", "imageUrl", "rotation", "sortOrder",
+        "issuer", "title", "description", "createdAt", "updatedAt"
+      ]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Live public portal configuration: beneficiary metrics, charts, PSEA contacts, and hero/about texts",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "beneficiariesCount": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "yearlyReach": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "year": { "type": "string", "minLength": 2, "maxLength": 16 },
+              "count": { "type": "number" }
+            },
+            "required": ["year", "count"]
+          }
+        },
+        "aidCategories": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "percent": { "type": "number" },
+              "count": { "type": "number" },
+              "color": { "type": "string", "minLength": 4, "maxLength": 24 },
+              "label": {
+                "type": "object",
+                "properties": {
+                  "ru": { "type": "string", "minLength": 1, "maxLength": 160 },
+                  "tj": { "type": "string", "minLength": 1, "maxLength": 160 },
+                  "en": { "type": "string", "minLength": 1, "maxLength": 160 }
+                },
+                "required": ["ru", "tj", "en"]
+              }
+            },
+            "required": ["id", "percent", "count", "color", "label"]
+          }
+        },
+        "districtDistribution": {
+          "type": "array",
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "count": { "type": "number" },
+              "color": { "type": "string", "minLength": 4, "maxLength": 24 },
+              "label": {
+                "type": "object",
+                "properties": {
+                  "ru": { "type": "string", "minLength": 1, "maxLength": 160 },
+                  "tj": { "type": "string", "minLength": 1, "maxLength": 160 },
+                  "en": { "type": "string", "minLength": 1, "maxLength": 160 }
+                },
+                "required": ["ru", "tj", "en"]
+              }
+            },
+            "required": ["id", "count", "color", "label"]
+          }
+        },
+        "pseaOfficers": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 2, "maxLength": 240 },
+            "tj": { "type": "string", "minLength": 2, "maxLength": 240 },
+            "en": { "type": "string", "minLength": 2, "maxLength": 240 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "pseaEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "pseaDropbox": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 2, "maxLength": 300 },
+            "tj": { "type": "string", "minLength": 2, "maxLength": 300 },
+            "en": { "type": "string", "minLength": 2, "maxLength": 300 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "contactPhone1": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "contactPhone2": { "type": "string", "maxLength": 40 },
+        "contactEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "contactAddress": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 2, "maxLength": 300 },
+            "tj": { "type": "string", "minLength": 2, "maxLength": 300 },
+            "en": { "type": "string", "minLength": 2, "maxLength": 300 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "workingHours": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 2, "maxLength": 180 },
+            "tj": { "type": "string", "minLength": 2, "maxLength": 180 },
+            "en": { "type": "string", "minLength": 2, "maxLength": 180 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "heroTitle": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 3, "maxLength": 300 },
+            "tj": { "type": "string", "minLength": 3, "maxLength": 300 },
+            "en": { "type": "string", "minLength": 3, "maxLength": 300 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "heroSubtitle": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 5, "maxLength": 1000 },
+            "tj": { "type": "string", "minLength": 5, "maxLength": 1000 },
+            "en": { "type": "string", "minLength": 5, "maxLength": 1000 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "aboutLead": {
+          "type": "object",
+          "properties": {
+            "ru": { "type": "string", "minLength": 5, "maxLength": 1000 },
+            "tj": { "type": "string", "minLength": 5, "maxLength": 1000 },
+            "en": { "type": "string", "minLength": 5, "maxLength": 1000 }
+          },
+          "required": ["ru", "tj", "en"]
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "beneficiariesCount", "yearlyReach", "aidCategories",
+        "districtDistribution", "pseaOfficers", "pseaEmail", "pseaDropbox",
+        "contactPhone1", "contactPhone2", "contactEmail", "contactAddress",
+        "workingHours", "heroTitle", "heroSubtitle", "aboutLead", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -283,6 +476,14 @@
     "/team/{memberId}": {
       "schema": { "$ref": "#/entities/TeamMember" },
       "description": "Publicly readable team & leadership directory managed by admins and authenticated editors"
+    },
+    "/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Publicly readable institutional certificates and honors managed by admins and authenticated editors"
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Publicly readable live NGO metrics, chart datasets, PSEA focal points, and editable portal copy"
     }
   }
 }

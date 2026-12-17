@@ -50,6 +50,15 @@ service cloud.firestore {
       return isAdmin() || isAnonymousEditor();
     }
 
+    function isValidLocalizedMap(obj, minLen, maxLen) {
+      return obj is map &&
+        obj.keys().hasAll(['ru', 'tj', 'en']) &&
+        obj.keys().hasOnly(['ru', 'tj', 'en']) &&
+        obj.ru is string && obj.ru.size() >= minLen && obj.ru.size() <= maxLen &&
+        obj.tj is string && obj.tj.size() >= minLen && obj.tj.size() <= maxLen &&
+        obj.en is string && obj.en.size() >= minLen && obj.en.size() <= maxLen;
+    }
+
     // Entity Validators
     function isValidNewsArticle(data) {
       return data.keys().hasAll([
@@ -219,6 +228,83 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidCertificate(data) {
+      return data.keys().hasAll([
+          'id', 'year', 'imageUrl', 'rotation', 'sortOrder',
+          'issuer', 'title', 'description', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'year', 'imageUrl', 'rotation', 'sortOrder',
+          'issuer', 'title', 'description', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.year is string && data.year.size() >= 2 && data.year.size() <= 24 &&
+        data.imageUrl is string && data.imageUrl.size() <= 350000 &&
+        data.rotation is number && data.rotation in [0, 90, 180, 270] &&
+        data.sortOrder is number &&
+        isValidLocalizedMap(data.issuer, 2, 240) &&
+        isValidLocalizedMap(data.title, 2, 240) &&
+        isValidLocalizedMap(data.description, 2, 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'id', 'beneficiariesCount', 'yearlyReach', 'aidCategories',
+          'districtDistribution', 'pseaOfficers', 'pseaEmail', 'pseaDropbox',
+          'contactPhone1', 'contactPhone2', 'contactEmail', 'contactAddress',
+          'workingHours', 'heroTitle', 'heroSubtitle', 'aboutLead', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'beneficiariesCount', 'yearlyReach', 'aidCategories',
+          'districtDistribution', 'pseaOfficers', 'pseaEmail', 'pseaDropbox',
+          'contactPhone1', 'contactPhone2', 'contactEmail', 'contactAddress',
+          'workingHours', 'heroTitle', 'heroSubtitle', 'aboutLead', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == 'main' &&
+        data.beneficiariesCount is string && data.beneficiariesCount.size() >= 1 && data.beneficiariesCount.size() <= 40 &&
+        data.yearlyReach is list &&
+        data.yearlyReach.size() >= 1 && data.yearlyReach.size() <= 12 &&
+        data.yearlyReach[0] is map &&
+        data.yearlyReach[0].keys().hasAll(['year', 'count']) &&
+        data.yearlyReach[0].keys().hasOnly(['year', 'count']) &&
+        data.yearlyReach[0].year is string && data.yearlyReach[0].year.size() >= 2 && data.yearlyReach[0].year.size() <= 16 &&
+        data.yearlyReach[0].count is number && data.yearlyReach[0].count >= 0 &&
+        data.aidCategories is list &&
+        data.aidCategories.size() >= 1 && data.aidCategories.size() <= 10 &&
+        data.aidCategories[0] is map &&
+        data.aidCategories[0].keys().hasAll(['id', 'percent', 'count', 'color', 'label']) &&
+        data.aidCategories[0].keys().hasOnly(['id', 'percent', 'count', 'color', 'label']) &&
+        data.aidCategories[0].id is string && data.aidCategories[0].id.size() >= 1 && data.aidCategories[0].id.size() <= 64 &&
+        data.aidCategories[0].percent is number && data.aidCategories[0].percent >= 0 && data.aidCategories[0].percent <= 100 &&
+        data.aidCategories[0].count is number && data.aidCategories[0].count >= 0 &&
+        data.aidCategories[0].color is string && data.aidCategories[0].color.size() >= 4 && data.aidCategories[0].color.size() <= 24 &&
+        isValidLocalizedMap(data.aidCategories[0].label, 1, 160) &&
+        data.districtDistribution is list &&
+        data.districtDistribution.size() >= 1 && data.districtDistribution.size() <= 14 &&
+        data.districtDistribution[0] is map &&
+        data.districtDistribution[0].keys().hasAll(['id', 'count', 'color', 'label']) &&
+        data.districtDistribution[0].keys().hasOnly(['id', 'count', 'color', 'label']) &&
+        data.districtDistribution[0].id is string && data.districtDistribution[0].id.size() >= 1 && data.districtDistribution[0].id.size() <= 64 &&
+        data.districtDistribution[0].count is number && data.districtDistribution[0].count >= 0 &&
+        data.districtDistribution[0].color is string && data.districtDistribution[0].color.size() >= 4 && data.districtDistribution[0].color.size() <= 24 &&
+        isValidLocalizedMap(data.districtDistribution[0].label, 1, 160) &&
+        isValidLocalizedMap(data.pseaOfficers, 2, 240) &&
+        data.pseaEmail is string && data.pseaEmail.size() >= 3 && data.pseaEmail.size() <= 160 &&
+        isValidLocalizedMap(data.pseaDropbox, 2, 300) &&
+        data.contactPhone1 is string && data.contactPhone1.size() >= 3 && data.contactPhone1.size() <= 40 &&
+        data.contactPhone2 is string && data.contactPhone2.size() <= 40 &&
+        data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 160 &&
+        isValidLocalizedMap(data.contactAddress, 2, 300) &&
+        isValidLocalizedMap(data.workingHours, 2, 180) &&
+        isValidLocalizedMap(data.heroTitle, 3, 300) &&
+        isValidLocalizedMap(data.heroSubtitle, 5, 1000) &&
+        isValidLocalizedMap(data.aboutLead, 5, 1000) &&
+        data.updatedAt is timestamp;
+    }
+
     // Connection check document
     match /test/connection {
       allow get: if true;
@@ -350,6 +436,54 @@ service cloud.firestore {
           'initials', 'sortOrder', 'updatedAt'
         ]);
       allow delete: if isEditorOrAdmin() && isValidId(memberId);
+    }
+
+    // Publicly readable institutional certificates managed by admins and authenticated passcode editors
+    match /certificates/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if resource.data.sortOrder is number;
+      allow create: if isEditorOrAdmin() &&
+        isValidId(certId) &&
+        isValidCertificate(incoming()) &&
+        incoming().id == certId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEditorOrAdmin() &&
+        isValidId(certId) &&
+        isValidCertificate(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'year', 'imageUrl', 'rotation', 'sortOrder',
+          'issuer', 'title', 'description', 'updatedAt'
+        ]);
+      allow delete: if isEditorOrAdmin() && isValidId(certId);
+    }
+
+    // Publicly readable live NGO metrics, chart datasets, PSEA focal points, and editable portal copy
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow list: if isEditorOrAdmin();
+      allow create: if isEditorOrAdmin() &&
+        isValidId(configId) &&
+        configId == 'main' &&
+        isValidSiteConfig(incoming()) &&
+        incoming().id == configId &&
+        incoming().updatedAt == request.time;
+      allow update: if isEditorOrAdmin() &&
+        isValidId(configId) &&
+        configId == 'main' &&
+        isValidSiteConfig(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'beneficiariesCount', 'yearlyReach', 'aidCategories',
+          'districtDistribution', 'pseaOfficers', 'pseaEmail', 'pseaDropbox',
+          'contactPhone1', 'contactPhone2', 'contactEmail', 'contactAddress',
+          'workingHours', 'heroTitle', 'heroSubtitle', 'aboutLead', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(configId);
     }
 
     // User profiles (PII isolated to owner & admin)

@@ -13,22 +13,36 @@ import {
   where,
 } from 'firebase/firestore';
 import { APP_CONFIG } from '../config';
-import { INITIAL_PARTNERS, INITIAL_SEED_NEWS, INITIAL_TEAM_MEMBERS } from '../data/ngoData';
+import {
+  DEFAULT_SITE_CONFIG,
+  INITIAL_PARTNERS,
+  INITIAL_SEED_NEWS,
+  INITIAL_TEAM_MEMBERS,
+  INSTITUTIONAL_CERTIFICATES,
+} from '../data/ngoData';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import type {
+  AidCategorySlice,
+  CertificateItem,
+  DistrictReachItem,
   FeedbackSubmission,
+  Language,
   NewsArticle,
   NewsCategory,
   PartnerEmblemKey,
   PartnerItem,
+  SiteConfigData,
   TeamDepartment,
   TeamMemberItem,
+  YearlyReachPoint,
 } from '../types';
 
 const LOCAL_NEWS_KEY = 'chashmai_hayot_news_v1';
 const LOCAL_FEEDBACK_KEY = 'chashmai_hayot_feedback_v1';
 const LOCAL_PARTNERS_KEY = 'chashmai_hayot_partners_v1';
 const LOCAL_TEAM_KEY = 'chashmai_hayot_team_v1';
+const LOCAL_CERTIFICATES_KEY = 'chashmai_hayot_certificates_v1';
+const LOCAL_SITE_CONFIG_KEY = 'chashmai_hayot_site_config_v1';
 
 const VALID_CATEGORIES: NewsCategory[] = ['projects', 'women_rights', 'migration', 'education', 'events'];
 const VALID_PARTNER_CATEGORIES: PartnerItem['category'][] = [
@@ -1027,3 +1041,411 @@ export async function deleteTeamMemberItem(
 
   return 'local';
 }
+
+// ============================================================================
+// CERTIFICATES (Public Read · Editor/Admin Cloud & Local Persistence)
+// ============================================================================
+
+export async function processCertificateImageFile(file: File): Promise<string> {
+  const firstPass = await compressImageFile(file, 1000, 0.78);
+  if (firstPass.length <= 340000) return firstPass;
+  const secondPass = await compressImageFile(file, 780, 0.65);
+  return secondPass.slice(0, 350000);
+}
+
+function normalizeLocalizedRecord(
+  input: Partial<Record<Language, string>> | undefined,
+  fallback: Record<Language, string>,
+  minLen: number,
+  maxLen: number
+): Record<Language, string> {
+  const ruRaw = (input?.ru ?? input?.tj ?? input?.en ?? fallback.ru).trim();
+  const ru = (ruRaw.length >= minLen ? ruRaw : fallback.ru).slice(0, maxLen);
+  const tjRaw = (input?.tj ?? ru).trim();
+  const tj = (tjRaw.length >= minLen ? tjRaw : ru).slice(0, maxLen);
+  const enRaw = (input?.en ?? ru).trim();
+  const en = (enRaw.length >= minLen ? enRaw : ru).slice(0, maxLen);
+  return { ru, tj, en };
+}
+
+export function loadLocalCertificates(): CertificateItem[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_CERTIFICATES_KEY);
+    if (!raw) {
+      localStorage.setItem(LOCAL_CERTIFICATES_KEY, JSON.stringify(INSTITUTIONAL_CERTIFICATES));
+      return INSTITUTIONAL_CERTIFICATES;
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return (parsed as CertificateItem[]).sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+    }
+  } catch {
+    // Fallback to starter certificates
+  }
+  return INSTITUTIONAL_CERTIFICATES;
+}
+
+export function saveLocalCertificates(items: CertificateItem[]): void {
+  try {
+    const sorted = [...items].sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+    localStorage.setItem(LOCAL_CERTIFICATES_KEY, JSON.stringify(sorted));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+function normalizeCertificateForBlueprint(
+  input: Partial<CertificateItem> & { id?: string },
+  fallbackSortOrder: number
+): Omit<CertificateItem, 'createdAt' | 'updatedAt'> {
+  const safeId = sanitizeId(input.id || `cert-${Date.now()}`);
+  const yearRaw = (input.year || String(new Date().getFullYear())).trim();
+  const year = (yearRaw.length >= 2 ? yearRaw : '2025').slice(0, 24);
+  const imageUrl = (input.imageUrl || '').trim().slice(0, 350000);
+  const validRotations: Array<0 | 90 | 180 | 270> = [0, 90, 180, 270];
+  const rotation: 0 | 90 | 180 | 270 = validRotations.includes(input.rotation as 0 | 90 | 180 | 270)
+    ? (input.rotation as 0 | 90 | 180 | 270)
+    : 0;
+  const sortOrder =
+    typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder)
+      ? Math.max(1, Math.min(999, Math.round(input.sortOrder)))
+      : fallbackSortOrder;
+
+  const issuer = normalizeLocalizedRecord(
+    input.issuer,
+    {
+      ru: 'ОО «Чашмаи Ҳаёт»',
+      tj: 'ТҶ «Чашмаи Ҳаёт»',
+      en: 'PO Chashmai Hayot',
+    },
+    2,
+    240
+  );
+  const title = normalizeLocalizedRecord(
+    input.title,
+    {
+      ru: 'Сертификат партнёрства',
+      tj: 'Шаҳодатномаи шарикӣ',
+      en: 'Certificate of Partnership',
+    },
+    2,
+    240
+  );
+  const description = normalizeLocalizedRecord(
+    input.description,
+    {
+      ru: 'Документ подтверждён в архиве ОО «Чашмаи Ҳаёт».',
+      tj: 'Ҳуҷҷат дар бойгонии ТҶ «Чашмаи Ҳаёт» тасдиқ шудааст.',
+      en: 'Verified institutional document of PO Chashmai Hayot.',
+    },
+    2,
+    2000
+  );
+
+  return {
+    id: safeId,
+    year,
+    imageUrl,
+    rotation,
+    sortOrder,
+    issuer,
+    title,
+    description,
+  };
+}
+
+export function subscribeToCertificates(
+  onData: (certs: CertificateItem[], source: 'firestore' | 'local') => void
+): () => void {
+  const certsRef = collection(db, 'certificates');
+  const q = query(certsRef, orderBy('sortOrder', 'asc'));
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      if (snapshot.empty) {
+        onData(loadLocalCertificates(), 'local');
+        return;
+      }
+      const list = snapshot.docs.map((docSnap) => docSnap.data() as CertificateItem);
+      saveLocalCertificates(list);
+      onData(list, 'firestore');
+    },
+    (error) => {
+      console.warn('Firestore certificates listener fallback to local cache:', error.message);
+      onData(loadLocalCertificates(), 'local');
+    }
+  );
+}
+
+async function ensureStarterCertificatesSeededInFirestore(baseList: CertificateItem[]): Promise<void> {
+  const existingSnap = await getDocs(collection(db, 'certificates'));
+  if (!existingSnap.empty) return;
+
+  for (let i = 0; i < baseList.length; i += 1) {
+    const normalized = normalizeCertificateForBlueprint(baseList[i], i + 1);
+    await setDoc(doc(db, 'certificates', normalized.id), {
+      ...normalized,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+}
+
+export async function saveCertificateItem(
+  certInput: Partial<CertificateItem> & { id?: string },
+  isCloudEditor: boolean
+): Promise<{ savedTo: 'firestore' | 'local'; certificate: CertificateItem }> {
+  const currentLocal = loadLocalCertificates();
+  const normalized = normalizeCertificateForBlueprint(certInput, currentLocal.length + 1);
+
+  const existsLocally = currentLocal.some((item) => item.id === normalized.id);
+  const updatedLocal = (
+    existsLocally
+      ? currentLocal.map((item) => (item.id === normalized.id ? normalized : item))
+      : [...currentLocal, normalized]
+  ).sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+  saveLocalCertificates(updatedLocal);
+
+  if (isCloudEditor && auth.currentUser) {
+    const docPath = `certificates/${normalized.id}`;
+    try {
+      await ensureStarterCertificatesSeededInFirestore(currentLocal);
+      const docRef = doc(db, 'certificates', normalized.id);
+      const existingDoc = await getDoc(docRef);
+      if (existingDoc.exists()) {
+        await updateDoc(docRef, {
+          year: normalized.year,
+          imageUrl: normalized.imageUrl,
+          rotation: normalized.rotation,
+          sortOrder: normalized.sortOrder,
+          issuer: normalized.issuer,
+          title: normalized.title,
+          description: normalized.description,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(docRef, {
+          ...normalized,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return { savedTo: 'firestore', certificate: normalized };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, docPath);
+    }
+  }
+
+  return { savedTo: 'local', certificate: normalized };
+}
+
+export async function deleteCertificateItem(
+  id: string,
+  isCloudEditor: boolean
+): Promise<'firestore' | 'local'> {
+  const safeId = sanitizeId(id);
+  const currentLocal = loadLocalCertificates();
+  const filtered = currentLocal.filter((item) => item.id !== safeId);
+  saveLocalCertificates(filtered);
+
+  if (isCloudEditor && auth.currentUser) {
+    const path = `certificates/${safeId}`;
+    try {
+      await ensureStarterCertificatesSeededInFirestore(currentLocal);
+      await deleteDoc(doc(db, 'certificates', safeId));
+      return 'firestore';
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  }
+
+  return 'local';
+}
+
+// ============================================================================
+// SITE CONFIGURATION (Metrics, Charts, PSEA Focal Points, Contacts, Copy)
+// ============================================================================
+
+export function normalizeSiteConfigForBlueprint(
+  input?: Partial<SiteConfigData> | null
+): Omit<SiteConfigData, 'updatedAt'> {
+  const base = DEFAULT_SITE_CONFIG;
+  const src = input || {};
+
+  const beneficiariesRaw = (src.beneficiariesCount ?? base.beneficiariesCount).trim();
+  const beneficiariesCount = (beneficiariesRaw || base.beneficiariesCount).slice(0, 40);
+
+  const yearlySource =
+    Array.isArray(src.yearlyReach) && src.yearlyReach.length > 0 ? src.yearlyReach : base.yearlyReach;
+  const yearlyReach: YearlyReachPoint[] = yearlySource.slice(0, 12).map((row, idx) => ({
+    year: String(row.year || `202${idx + 1}`).trim().slice(0, 16) || `202${idx + 1}`,
+    count: Math.max(0, Math.round(Number(row.count) || 0)),
+  }));
+
+  const categoriesSource =
+    Array.isArray(src.aidCategories) && src.aidCategories.length > 0
+      ? src.aidCategories
+      : base.aidCategories;
+  const aidCategories: AidCategorySlice[] = categoriesSource.slice(0, 10).map((item, idx) => ({
+    id: sanitizeId(item.id || `cat-${idx + 1}`).slice(0, 64),
+    percent: Math.max(0, Math.min(100, Math.round(Number(item.percent) || 0))),
+    count: Math.max(0, Math.round(Number(item.count) || 0)),
+    color: (item.color || '#0D5C54').trim().slice(0, 24),
+    label: normalizeLocalizedRecord(
+      item.label,
+      base.aidCategories[idx % base.aidCategories.length].label,
+      1,
+      160
+    ),
+  }));
+
+  const districtsSource =
+    Array.isArray(src.districtDistribution) && src.districtDistribution.length > 0
+      ? src.districtDistribution
+      : base.districtDistribution;
+  const districtDistribution: DistrictReachItem[] = districtsSource.slice(0, 14).map((item, idx) => ({
+    id: sanitizeId(item.id || `dist-${idx + 1}`).slice(0, 64),
+    count: Math.max(0, Math.round(Number(item.count) || 0)),
+    color: (item.color || '#0D5C54').trim().slice(0, 24),
+    label: normalizeLocalizedRecord(
+      item.label,
+      base.districtDistribution[idx % base.districtDistribution.length].label,
+      1,
+      160
+    ),
+  }));
+
+  const pseaOfficers = normalizeLocalizedRecord(src.pseaOfficers, base.pseaOfficers, 2, 240);
+  const pseaEmailRaw = (src.pseaEmail ?? base.pseaEmail).trim();
+  const pseaEmail = (pseaEmailRaw.length >= 3 ? pseaEmailRaw : base.pseaEmail).slice(0, 160);
+  const pseaDropbox = normalizeLocalizedRecord(src.pseaDropbox, base.pseaDropbox, 2, 300);
+
+  const phone1Raw = (src.contactPhone1 ?? base.contactPhone1).trim();
+  const contactPhone1 = (phone1Raw.length >= 3 ? phone1Raw : base.contactPhone1).slice(0, 40);
+  const contactPhone2 = (src.contactPhone2 ?? base.contactPhone2).trim().slice(0, 40);
+  const emailRaw = (src.contactEmail ?? base.contactEmail).trim();
+  const contactEmail = (emailRaw.length >= 3 ? emailRaw : base.contactEmail).slice(0, 160);
+  const contactAddress = normalizeLocalizedRecord(src.contactAddress, base.contactAddress, 2, 300);
+  const workingHours = normalizeLocalizedRecord(src.workingHours, base.workingHours, 2, 180);
+
+  const heroTitle = normalizeLocalizedRecord(src.heroTitle, base.heroTitle, 3, 300);
+  const heroSubtitle = normalizeLocalizedRecord(src.heroSubtitle, base.heroSubtitle, 5, 1000);
+  const aboutLead = normalizeLocalizedRecord(src.aboutLead, base.aboutLead, 5, 1000);
+
+  return {
+    id: 'main',
+    beneficiariesCount,
+    yearlyReach,
+    aidCategories,
+    districtDistribution,
+    pseaOfficers,
+    pseaEmail,
+    pseaDropbox,
+    contactPhone1,
+    contactPhone2,
+    contactEmail,
+    contactAddress,
+    workingHours,
+    heroTitle,
+    heroSubtitle,
+    aboutLead,
+  };
+}
+
+export function loadLocalSiteConfig(): SiteConfigData {
+  try {
+    const raw = localStorage.getItem(LOCAL_SITE_CONFIG_KEY);
+    if (!raw) {
+      localStorage.setItem(LOCAL_SITE_CONFIG_KEY, JSON.stringify(DEFAULT_SITE_CONFIG));
+      return DEFAULT_SITE_CONFIG;
+    }
+    const parsed = JSON.parse(raw) as Partial<SiteConfigData>;
+    return normalizeSiteConfigForBlueprint(parsed);
+  } catch {
+    return DEFAULT_SITE_CONFIG;
+  }
+}
+
+export function saveLocalSiteConfig(config: SiteConfigData): void {
+  try {
+    const normalized = normalizeSiteConfigForBlueprint(config);
+    localStorage.setItem(LOCAL_SITE_CONFIG_KEY, JSON.stringify(normalized));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export function resetLocalSiteConfig(): SiteConfigData {
+  saveLocalSiteConfig(DEFAULT_SITE_CONFIG);
+  return DEFAULT_SITE_CONFIG;
+}
+
+export function subscribeToSiteConfig(
+  onData: (config: SiteConfigData, source: 'firestore' | 'local') => void
+): () => void {
+  const ref = doc(db, 'siteConfig', 'main');
+  return onSnapshot(
+    ref,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onData(loadLocalSiteConfig(), 'local');
+        return;
+      }
+      const normalized = normalizeSiteConfigForBlueprint(snapshot.data() as Partial<SiteConfigData>);
+      saveLocalSiteConfig(normalized);
+      onData(normalized, 'firestore');
+    },
+    (error) => {
+      console.warn('Firestore siteConfig listener fallback to local cache:', error.message);
+      onData(loadLocalSiteConfig(), 'local');
+    }
+  );
+}
+
+export async function saveSiteConfig(
+  configInput: Partial<SiteConfigData>,
+  isCloudEditor: boolean
+): Promise<{ savedTo: 'firestore' | 'local'; config: SiteConfigData }> {
+  const normalized = normalizeSiteConfigForBlueprint(configInput);
+  saveLocalSiteConfig(normalized);
+
+  if (isCloudEditor && auth.currentUser) {
+    const path = 'siteConfig/main';
+    try {
+      const docRef = doc(db, 'siteConfig', 'main');
+      const existingSnap = await getDoc(docRef);
+      if (existingSnap.exists()) {
+        await updateDoc(docRef, {
+          beneficiariesCount: normalized.beneficiariesCount,
+          yearlyReach: normalized.yearlyReach,
+          aidCategories: normalized.aidCategories,
+          districtDistribution: normalized.districtDistribution,
+          pseaOfficers: normalized.pseaOfficers,
+          pseaEmail: normalized.pseaEmail,
+          pseaDropbox: normalized.pseaDropbox,
+          contactPhone1: normalized.contactPhone1,
+          contactPhone2: normalized.contactPhone2,
+          contactEmail: normalized.contactEmail,
+          contactAddress: normalized.contactAddress,
+          workingHours: normalized.workingHours,
+          heroTitle: normalized.heroTitle,
+          heroSubtitle: normalized.heroSubtitle,
+          aboutLead: normalized.aboutLead,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(docRef, {
+          ...normalized,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return { savedTo: 'firestore', config: normalized };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  }
+
+  return { savedTo: 'local', config: normalized };
+}
+

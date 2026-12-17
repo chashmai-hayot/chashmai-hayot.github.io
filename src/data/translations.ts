@@ -170,6 +170,13 @@ export interface Translations {
     tabFeedback: string;
     tabPartners: string;
     tabTeam: string;
+    tabMetrics: string;
+    tabCertificates: string;
+    tabSettings: string;
+    roleEditorLabel: string;
+    roleEditorDesc: string;
+    roleAdminLabel: string;
+    roleAdminDesc: string;
     modeCloud: string;
     modeDemo: string;
     copyRuBtn: string;
@@ -181,6 +188,16 @@ export interface Translations {
     subtitle: string;
     allocationTitle: string;
     allocationNote: string;
+    chartsEyebrow: string;
+    chartsTitle: string;
+    chartsSubtitle: string;
+    chartYearlyTitle: string;
+    chartYearlySubtitle: string;
+    chartCategoriesTitle: string;
+    chartCategoriesSubtitle: string;
+    chartDistrictsTitle: string;
+    chartDistrictsSubtitle: string;
+    chartPeopleUnit: string;
     reportsTitle: string;
     reportsSubtitle: string;
     viewReportBtn: string;
@@ -289,7 +306,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       imageCaption: 'Худжанд и 18+ городов и районов · Правовые семинары и общественные программы',
       kpis: [
         { value: '28 лет', label: 'Непрерывной работы', detail: 'Основана 19 мая 1998 года' },
-        { value: '50 000+', label: 'Бенефициаров', detail: 'Женщины, семьи и молодёжь' },
+        { value: '2 500+', label: 'Бенефициаров', detail: 'Женщины, семьи и молодёжь' },
         { value: '60+', label: 'Проектов и программ', detail: 'В 18+ городах и районах' },
         { value: '20+', label: 'Партнёров и доноров', detail: 'ООН, МОМ, ОБСЕ, ЕС, госорганы' },
       ],
@@ -465,6 +482,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tabFeedback: 'Обращения и жалобы',
       tabPartners: 'Партнёры',
       tabTeam: 'Команда / Сотрудники',
+      tabMetrics: 'Показатели и графики',
+      tabCertificates: 'Сертификаты',
+      tabSettings: 'ПСЭН, контакты и тексты',
+      roleEditorLabel: 'Редактор',
+      roleEditorDesc: 'Простой режим: публикация новостей и просмотр обращений',
+      roleAdminLabel: 'Администратор',
+      roleAdminDesc: 'Полное управление: метрики, графики, сертификаты, команда, контакты и ПСЭН',
       modeCloud: 'Синхронизация с облаком Firestore активна',
       modeDemo: 'Локальный режим (localStorage) — включите анонимный вход в Firebase Auth для облака',
       copyRuBtn: 'Заполнить пустые поля TJ / EN из RU',
@@ -476,6 +500,16 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle: 'Подотчётность перед гражданами и международными донорами: каждый доллар гранта направлен на максимальный социальный результат.',
       allocationTitle: 'Структура распределения бюджета организации',
       allocationNote: 'Консолидированная структура расходов по грантовым программам и аудитам 2023–2026 гг. (подтверждено финансовыми отчётами донорам).',
+      chartsEyebrow: 'Интерактивная аналитика охвата',
+      chartsTitle: 'Динамика помощи, направления и география по районам',
+      chartsSubtitle: 'Нажмите или наведите на любой год, сектор диаграммы или район, чтобы увидеть детальную статистику.',
+      chartYearlyTitle: 'Охват бенефициаров по годам',
+      chartYearlySubtitle: 'Ежегодный охват правовой, психологической и образовательной поддержкой',
+      chartCategoriesTitle: 'Распределение по направлениям помощи',
+      chartCategoriesSubtitle: 'Доля обращений и участников по ключевым программам',
+      chartDistrictsTitle: 'География помощи по целевым районам',
+      chartDistrictsSubtitle: 'Распределение поддержки между районами Согда и Хатлона',
+      chartPeopleUnit: 'чел.',
       reportsTitle: 'Годовые отчёты и аудиторские заключения',
       reportsSubtitle: 'Выберите отчётный год для просмотра ключевых показателей или скачайте текстовую справку.',
       viewReportBtn: 'Открыть отчёт',
@@ -593,7 +627,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       imageCaption: 'Хуҷанд ва 18+ шаҳру ноҳия · Семинарҳои ҳуқуқӣ ва барномаҳои ҷамъиятӣ',
       kpis: [
         { value: '28 сол', label: 'Таҷрибаи корӣ', detail: 'Таъсис 19 майи соли 1998' },
-        { value: '50 000+', label: 'Баҳрагирандагон', detail: 'Занон, оилаҳо ва ҷавонон' },
+        { value: '2 500+', label: 'Баҳрагирандагон', detail: 'Занон, оилаҳо ва ҷавонон' },
         { value: '60+', label: 'Лоиҳа ва барномаҳо', detail: 'Дар 18+ шаҳру ноҳияҳо' },
         { value: '20+', label: 'Шарикон ва донорҳо', detail: 'СММ, СБМ, САҲА, ИА, мақомот' },
       ],
@@ -769,6 +803,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tabFeedback: 'Муроҷиат ва шикоятҳо',
       tabPartners: 'Шарикон',
       tabTeam: 'Даста / Кормандон',
+      tabMetrics: 'Нишондиҳандаҳо ва графикҳо',
+      tabCertificates: 'Сертификатҳо',
+      tabSettings: 'ПСЭН, тамос ва матнҳо',
+      roleEditorLabel: 'Муҳаррир',
+      roleEditorDesc: 'Реҷаи сода: нашри ахбор ва дидани муроҷиатҳо',
+      roleAdminLabel: 'Маъмур (Админ)',
+      roleAdminDesc: 'Идоракунии пурра: омор, графикҳо, сертификатҳо, даста, тамос ва ПСЭН',
       modeCloud: 'Ҳамоҳангсозӣ бо абри Firestore фаъол аст',
       modeDemo: 'Реҷаи маҳаллӣ (localStorage) — барои абр вуруди номаълумро дар Firebase фаъол созед',
       copyRuBtn: 'Пур кардани майдонҳои холии TJ / EN аз RU',
@@ -780,6 +821,16 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle: 'Ҳисоботдиҳӣ дар назди шаҳрвандон ва донорҳои байналмилалӣ: ҳар як маблағ барои натиҷаи воқеии иҷтимоӣ равона мегардад.',
       allocationTitle: 'Сохтори тақсимоти буҷети ташкилот',
       allocationNote: 'Сохтори ҷамъбастии хароҷот дар солҳои 2023–2026 (мутобиқи ҳисоботҳои молиявӣ ба донорҳо).',
+      chartsEyebrow: 'Таҳлили интерактивии фарогирӣ',
+      chartsTitle: 'Динамикаи кӯмак, самтҳо ва ҷуғрофияи ноҳияҳо',
+      chartsSubtitle: 'Барои дидани омори муфассал ба ҳар як сол, бахши диаграмма ё ноҳия пахш кунед.',
+      chartYearlyTitle: 'Фарогирии баҳрагирандагон аз рӯи солҳо',
+      chartYearlySubtitle: 'Шумораи солонаи гирандагони кӯмаки ҳуқуқӣ, равонӣ ва таълимӣ',
+      chartCategoriesTitle: 'Тақсимот аз рӯи самтҳои кӯмак',
+      chartCategoriesSubtitle: 'Ҳиссаи муроҷиатҳо ва иштирокчиён дар барномаҳои калидӣ',
+      chartDistrictsTitle: 'Ҷуғрофияи кӯмак дар ноҳияҳои мақсаднок',
+      chartDistrictsSubtitle: 'Тақсимоти дастгирӣ дар ноҳияҳои вилоятҳои Суғд ва Хатлон',
+      chartPeopleUnit: 'нафар',
       reportsTitle: 'Ҳисоботҳои солона ва хулосаҳои аудиторӣ',
       reportsSubtitle: 'Соли ҳисоботиро интихоб намоед ё нусхаи матниро зеркашӣ кунед.',
       viewReportBtn: 'Кушодани ҳисобот',
@@ -897,7 +948,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       imageCaption: 'Khujand & 18+ cities and districts · Legal clinics and community programs',
       kpis: [
         { value: '28 yrs', label: 'Continuous Impact', detail: 'Founded May 19, 1998' },
-        { value: '50,000+', label: 'Beneficiaries Reached', detail: 'Women, families & youth' },
+        { value: '2,500+', label: 'Beneficiaries Reached', detail: 'Women, families & youth' },
         { value: '60+', label: 'Projects Delivered', detail: 'Across 18+ cities & districts' },
         { value: '20+', label: 'Global & State Partners', detail: 'UN, IOM, OSCE, EU, Gov.' },
       ],
@@ -1073,6 +1124,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tabFeedback: 'Inquiries & Reports',
       tabPartners: 'Partners',
       tabTeam: 'Team & Staff',
+      tabMetrics: 'Metrics & Charts',
+      tabCertificates: 'Certificates',
+      tabSettings: 'PSEA, Contacts & Copy',
+      roleEditorLabel: 'Editor',
+      roleEditorDesc: 'Focused workspace: publish news stories and review inquiries',
+      roleAdminLabel: 'Administrator',
+      roleAdminDesc: 'Full control: KPIs, charts, certificates, team, contacts & PSEA settings',
       modeCloud: 'Firestore cloud synchronization active',
       modeDemo: 'Local mode (localStorage) — enable Anonymous Auth in Firebase Console for cloud sync',
       copyRuBtn: 'Fill empty TJ / EN fields from RU',
@@ -1084,6 +1142,16 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle: 'Accountable to communities and international donors: maximizing direct program impact across every grant.',
       allocationTitle: 'Annual Budget Allocation Breakdown',
       allocationNote: 'Consolidated expenditure ratios across 2023–2026 grant portfolios and donor audits.',
+      chartsEyebrow: 'Interactive Impact Analytics',
+      chartsTitle: 'Annual Reach, Aid Categories & District Geography',
+      chartsSubtitle: 'Tap or hover any year, donut segment, or target district to explore verified outreach statistics.',
+      chartYearlyTitle: 'Beneficiaries Reached by Year',
+      chartYearlySubtitle: 'Annual individuals supported via legal, psychological, and education programs',
+      chartCategoriesTitle: 'Distribution by Support Direction',
+      chartCategoriesSubtitle: 'Share of consultations and participants across core programs',
+      chartDistrictsTitle: 'Target District Coverage',
+      chartDistrictsSubtitle: 'Direct and mobile outreach across Sughd and Khatlon districts',
+      chartPeopleUnit: 'people',
       reportsTitle: 'Annual Reports & Audit Summaries',
       reportsSubtitle: 'Select any reporting year to inspect verified indicators or download a summary file.',
       viewReportBtn: 'Inspect Report',

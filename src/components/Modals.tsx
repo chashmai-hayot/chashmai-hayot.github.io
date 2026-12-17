@@ -23,6 +23,7 @@ import type {
   NewsArticle,
   PolicyDocument,
   ProjectItem,
+  SiteConfigData,
 } from '../types';
 import { ResilientImage } from './ResilientImage';
 import { SuzaniRibbon } from './TajikMotifs';
@@ -80,14 +81,14 @@ export function ProjectDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={project.title[lang]}
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl"
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         {project.imageUrl && (
@@ -192,14 +193,14 @@ export function NewsArticleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <article
-        className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl"
+        className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="h-64 sm:h-80 w-full overflow-hidden rounded-t-2xl bg-slate-100">
@@ -270,14 +271,14 @@ export function PolicyDocumentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={docItem.title[lang]}
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl p-6 sm:p-8"
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl p-6 sm:p-8 animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 pb-5 border-b border-slate-200">
@@ -343,14 +344,14 @@ export function AnnualReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={report.title[lang]}
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl p-6 sm:p-8 space-y-6"
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl p-6 sm:p-8 space-y-6 animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200">
@@ -434,12 +435,16 @@ export function AnnualReportModal({
 
 export function ConfidentialReportModal({
   open,
+  lang = 'ru',
   t,
+  siteConfig,
   onClose,
   onOpenLeaflet,
 }: {
   open: boolean;
+  lang?: Language;
   t: Translations;
+  siteConfig?: SiteConfigData;
   onClose: () => void;
   onOpenLeaflet?: () => void;
 }) {
@@ -491,14 +496,14 @@ export function ConfidentialReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-stone-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-stone-950/65 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={t.whistleblowing.modalTitle}
       onClick={resetAndClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl overflow-hidden"
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl overflow-hidden animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <SuzaniRibbon />
@@ -530,7 +535,15 @@ export function ConfidentialReportModal({
 
           <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 text-xs text-stone-700 leading-relaxed space-y-2">
             <p className="font-medium text-stone-900">{t.whistleblowing.zeroToleranceNotice}</p>
-            <p className="text-[11px] text-stone-600">{t.whistleblowing.officersNotice}</p>
+            <p className="text-[11px] text-stone-600">
+              {siteConfig
+                ? lang === 'en'
+                  ? `Responsible PSEA focal points: ${siteConfig.pseaOfficers.en} · ${siteConfig.pseaEmail} · Physical dropbox: ${siteConfig.pseaDropbox.en}.`
+                  : lang === 'tj'
+                    ? `Шахсони масъули ПСЭН: ${siteConfig.pseaOfficers.tj} · ${siteConfig.pseaEmail} · Қуттии муроҷиатҳо: ${siteConfig.pseaDropbox.tj}.`
+                    : `Ответственные за ПСЭН: ${siteConfig.pseaOfficers.ru} · ${siteConfig.pseaEmail} · Ящик обращений: ${siteConfig.pseaDropbox.ru}.`
+                : t.whistleblowing.officersNotice}
+            </p>
           </div>
 
           {submitted ? (
@@ -706,11 +719,15 @@ export function ConfidentialReportModal({
 
 export function PartnerSupportModal({
   open,
+  lang = 'ru',
   t,
+  siteConfig,
   onClose,
 }: {
   open: boolean;
+  lang?: Language;
   t: Translations;
+  siteConfig?: SiteConfigData;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -724,13 +741,18 @@ export function PartnerSupportModal({
 
   if (!open) return null;
 
+  const liveAddress = siteConfig?.contactAddress?.[lang] || t.contacts.addressValue;
+  const liveEmail = siteConfig?.contactEmail || 'ngo.chashmaihayot.tj@gmail.com';
+  const livePhone1 = siteConfig?.contactPhone1 || '+992 92 825 32 66';
+  const livePhone2 = siteConfig?.contactPhone2 || '+992 92 117 99 91';
+
   const copyDetails = () => {
     const detailsText =
       'PO "Chashmai Hayot" / ОО «Чашмаи Ҳаёт»\n' +
       'Registration Certificate: № 004-2075 «А» (Ministry of Justice of Tajikistan)\n' +
-      'Address: 120/218 Firdousi St., Khujand, Sughd Region, 735700, Tajikistan\n' +
-      'Email: ngo.chashmaihayot.tj@gmail.com | rboboeva@gmail.com\n' +
-      'Phone: +992 92 825 32 66 | +992 92 117 99 91';
+      `Address: ${liveAddress}\n` +
+      `Email: ${liveEmail} | rboboeva@gmail.com\n` +
+      `Phone: ${livePhone1}${livePhone2 ? ` | ${livePhone2}` : ''}`;
     navigator.clipboard?.writeText(detailsText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
@@ -770,14 +792,14 @@ export function PartnerSupportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={t.partnerModal.title}
       onClick={resetAndClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-6"
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-6 animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200">
@@ -826,12 +848,12 @@ export function PartnerSupportModal({
             </div>
             <div>
               <dt className="text-slate-500">{t.partnerModal.addressLabel}</dt>
-              <dd className="font-medium text-slate-900">{t.contacts.addressValue}</dd>
+              <dd className="font-medium text-slate-900">{liveAddress}</dd>
             </div>
             <div>
               <dt className="text-slate-500">{t.partnerModal.emailLabel}</dt>
-              <dd className="font-mono text-slate-900 tabular-nums">
-                ngo.chashmaihayot.tj@gmail.com · +992 92 825 32 66
+              <dd className="font-mono text-slate-900 tabular-nums break-all">
+                {liveEmail} · {livePhone1}
               </dd>
             </div>
           </dl>
@@ -983,14 +1005,14 @@ export function LegalNoticeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-xl p-6 sm:p-8 space-y-4"
+        className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-xl p-6 sm:p-8 space-y-4 animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 pb-3 border-b border-slate-200">
@@ -1083,14 +1105,14 @@ export function ArchitectModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={copy.kicker}
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl rounded-2xl bg-[#090D16] text-slate-100 border border-emerald-500/30 shadow-[0_28px_90px_-16px_rgba(16,185,129,0.28)] overflow-hidden"
+        className="relative w-full max-w-2xl rounded-2xl bg-[#090D16] text-slate-100 border border-emerald-500/30 shadow-[0_28px_90px_-16px_rgba(16,185,129,0.28)] overflow-hidden animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Subtle Cyber-Editorial ambient gradient hairline top */}
@@ -1204,6 +1226,10 @@ export function OrientedCertificateImage({
   const [failed, setFailed] = useState(false);
   const isQuarterTurn = rotation === 90 || rotation === 270;
 
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   if (failed) {
     return (
       <div className={`flex items-center justify-center bg-stone-100 text-stone-500 text-xs ${className}`}>
@@ -1284,14 +1310,14 @@ export function CertificateViewerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={certificate.title[lang]}
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl overflow-hidden"
+        className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl overflow-hidden animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <SuzaniRibbon />
@@ -1366,11 +1392,13 @@ export function PseaLeafletModal({
   open,
   lang,
   t,
+  siteConfig,
   onClose,
 }: {
   open: boolean;
   lang: Language;
   t: Translations;
+  siteConfig?: SiteConfigData;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -1383,6 +1411,23 @@ export function PseaLeafletModal({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const liveOfficers =
+    siteConfig?.pseaOfficers?.[lang] ||
+    (lang === 'en'
+      ? 'Khomidova Manzura, Boboeva Rafoat'
+      : lang === 'tj'
+        ? 'Ҳомидова Манзура, Бобоева Рафоат'
+        : 'Хомидова Манзура, Бобоева Рафоат');
+  const liveDropbox =
+    siteConfig?.pseaDropbox?.[lang] ||
+    (lang === 'en'
+      ? 'Khujand, 120 Firdousi St., 2nd floor'
+      : lang === 'tj'
+        ? 'ш. Хуҷанд, кӯч. Фирдавсӣ 120, ошёнаи 2'
+        : 'г. Худжанд, ул. Фирдавси 120, 2 этаж');
+  const livePseaEmail = siteConfig?.pseaEmail || 'chashmaihayottj@gmail.com';
+  const livePhone = siteConfig?.contactPhone1 || '+992 92 825 32 66';
 
   const copy =
     lang === 'en'
@@ -1399,8 +1444,7 @@ export function PseaLeafletModal({
           contactLine: 'Contact Details (optional): _____________________________________________',
           detailsLabel: 'Description of incident, location, date, or persons involved:',
           dropboxTitle: 'Physical Complaint Box & Responsible PSEA Officers',
-          dropboxBody:
-            'You may submit this completed leaflet directly to the confidential complaint box at: Khujand, 120 Firdousi St., 2nd floor, or hand it in person to designated PSEA officers: Khomidova Manzura or Boboeva Rafoat.',
+          dropboxBody: `You may submit this completed leaflet directly to the confidential complaint box at: ${liveDropbox}, or hand it in person to designated PSEA officers: ${liveOfficers}.`,
           printBtn: 'Print / Save PDF Leaflet',
         }
       : lang === 'tj'
@@ -1417,8 +1461,7 @@ export function PseaLeafletModal({
             contactLine: 'Маълумоти тамос (ихтиёрӣ): __________________________________________',
             detailsLabel: 'Мазмуни ҳодиса, макон, сана ё шахсони дахлдор:',
             dropboxTitle: 'Қуттии махфии шикоятҳо ва шахсони масъули ПСЭН',
-            dropboxBody:
-              'Шумо метавонед ин варақаро ба қуттии шикоятҳо дар суроғаи ш. Хуҷанд, кӯч. Фирдавсӣ 120, ошёнаи 2 гузоред ё ба шахсони масъул — Хомидова Манзура ва Бобоева Рафоат — супоред.',
+            dropboxBody: `Шумо метавонед ин варақаро ба қуттии шикоятҳо дар суроғаи ${liveDropbox} гузоред ё ба шахсони масъул — ${liveOfficers} — супоред.`,
             printBtn: 'Чоп / Захира ба сифати PDF',
           }
         : {
@@ -1434,21 +1477,20 @@ export function PseaLeafletModal({
             contactLine: 'Контакты для обратной связи (необязательно): ______________________________',
             detailsLabel: 'Описание ситуации (дата, место, обстоятельства):',
             dropboxTitle: 'Физический ящик для жалоб и уполномоченные лица',
-            dropboxBody:
-              'Заполненную листовку можно опустить в специальный ящик по адресу: г. Худжанд, ул. Фирдавси 120, 2 этаж, либо передать лично ответственным сотрудникам по вопросам ПСЭН: Хомидовой Манзуре или Бобоевой Рафоат.',
+            dropboxBody: `Заполненную листовку можно опустить в специальный ящик по адресу: ${liveDropbox}, либо передать лично ответственным сотрудникам по вопросам ПСЭН: ${liveOfficers}.`,
             printBtn: 'Распечатать / Сохранить в PDF',
           };
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={copy.headerTitle}
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl"
+        className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl animate-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="no-print sticky top-0 z-10 bg-[#FAF7F2]/95 backdrop-blur-xs border-b border-stone-200 px-6 py-3.5 flex items-center justify-between gap-3">
@@ -1529,11 +1571,11 @@ export function PseaLeafletModal({
                 <div className="space-y-1.5 text-sm text-stone-800">
                   <div className="inline-flex items-center gap-2 font-mono font-semibold">
                     <Mail className="w-4 h-4 text-[#0D5C54] shrink-0" />
-                    <span>chashmaihayottj@gmail.com</span>
+                    <span>{livePseaEmail}</span>
                   </div>
                   <div className="flex items-center gap-2 font-mono font-semibold tabular-nums">
                     <Phone className="w-4 h-4 text-[#0D5C54] shrink-0" />
-                    <span>+992 92 825 32 66</span>
+                    <span>{livePhone}</span>
                   </div>
                 </div>
               </div>
