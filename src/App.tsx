@@ -1,8 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Award,
+  Check,
+  CheckCircle2,
   ChevronDown,
   Download,
+  ExternalLink,
   Eye,
   FileText,
   Handshake,
@@ -11,6 +15,7 @@ import {
   MessageSquare,
   Phone,
   PieChart,
+  Printer,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -23,16 +28,20 @@ import { Header } from './components/Header';
 import {
   AnnualReportModal,
   ArchitectModal,
+  CertificateViewerModal,
   ConfidentialReportModal,
   downloadAnnualReportSummary,
   LegalNoticeModal,
   NewsArticleModal,
+  OrientedCertificateImage,
   PartnerSupportModal,
   PolicyDocumentModal,
   ProjectDetailModal,
+  PseaLeafletModal,
 } from './components/Modals';
 import { PartnersMarquee } from './components/PartnersMarquee';
 import { ResilientImage } from './components/ResilientImage';
+import { GirehLattice, SuzaniRibbon, TajikStarMark } from './components/TajikMotifs';
 import { TeamMemberModal, TeamSection } from './components/TeamSection';
 import { APP_CONFIG } from './config';
 import { useFirebase } from './contexts/FirebaseContext';
@@ -40,6 +49,9 @@ import {
   ANNUAL_REPORTS,
   BUDGET_ALLOCATION,
   FAQ_ITEMS,
+  INSTITUTIONAL_CERTIFICATES,
+  IOM_PSEA_PDF_URL,
+  IOM_PSEA_STANDARDS,
   NETWORKS_LIST,
   POLICY_DOCUMENTS,
   PROJECTS,
@@ -61,6 +73,7 @@ import {
 } from './services/storageService';
 import type {
   AnnualReportItem,
+  CertificateItem,
   ChatActionLink,
   Language,
   NewsArticle,
@@ -113,7 +126,9 @@ export default function App() {
   const [selectedPolicy, setSelectedPolicy] = useState<PolicyDocument | null>(null);
   const [selectedReport, setSelectedReport] = useState<AnnualReportItem | null>(null);
   const [selectedTeamMember, setSelectedTeamMember] = useState<TeamMemberItem | null>(null);
+  const [selectedCertificate, setSelectedCertificate] = useState<CertificateItem | null>(null);
   const [whistleblowingOpen, setWhistleblowingOpen] = useState(false);
+  const [pseaLeafletOpen, setPseaLeafletOpen] = useState(false);
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
   const [architectOpen, setArchitectOpen] = useState(false);
@@ -127,6 +142,7 @@ export default function App() {
   const [feedbackMode, setFeedbackMode] = useState<'contact' | 'volunteer' | 'anonymous_report'>(
     'contact'
   );
+  const [fbReporterRole, setFbReporterRole] = useState<'victim' | 'witness'>('victim');
   const [fbName, setFbName] = useState('');
   const [fbPhone, setFbPhone] = useState('');
   const [fbEmail, setFbEmail] = useState('');
@@ -265,23 +281,29 @@ export default function App() {
     setFbError(null);
 
     try {
-      const isAnonymous = feedbackMode === 'anonymous_report';
+      const isAnonymousMode = feedbackMode === 'anonymous_report';
+      const roleLabelText =
+        fbReporterRole === 'victim' ? t.whistleblowing.roleVictim : t.whistleblowing.roleWitness;
+      const optionalPhone = fbPhone.trim();
+      const optionalEmail = fbEmail.trim();
+      const hasOptionalContact = Boolean(optionalPhone || optionalEmail);
+
       await submitFeedback({
         type: feedbackMode,
-        name: isAnonymous ? 'Анонимно' : fbName || user?.displayName || 'Гость',
-        email: isAnonymous ? '' : fbEmail || user?.email || '',
-        phone: isAnonymous ? '' : fbPhone,
-        topic: fbTopic,
-        message: fbMessage,
-        isAnonymous,
+        name: isAnonymousMode ? 'Анонимно' : fbName || user?.displayName || 'Гость',
+        email: isAnonymousMode ? optionalEmail : fbEmail || user?.email || '',
+        phone: fbPhone,
+        topic: isAnonymousMode ? `${fbTopic} · ${roleLabelText}` : fbTopic,
+        message: isAnonymousMode
+          ? `[${t.whistleblowing.roleLabel}: ${roleLabelText}]\n${fbMessage.trim()}`
+          : fbMessage,
+        isAnonymous: isAnonymousMode && !hasOptionalContact,
       });
       setFbStatus(t.contacts.successMsg);
       setFbMessage('');
-      if (!isAnonymous) {
-        setFbName('');
-        setFbPhone('');
-        setFbEmail('');
-      }
+      setFbName('');
+      setFbPhone('');
+      setFbEmail('');
     } catch (err) {
       setFbError(err instanceof Error ? err.message : 'Unable to send message.');
     } finally {
@@ -295,7 +317,7 @@ export default function App() {
     lang === 'tj' ? item.excerptTj : lang === 'en' ? item.excerptEn : item.excerptRu;
 
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div id="top" className="min-h-screen flex flex-col bg-[#FAF7F2] text-stone-900">
       <Header
         lang={lang}
         setLang={setLang}
@@ -307,20 +329,25 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {/* 1. HERO SECTION */}
-        <section className="bg-white border-b border-slate-200">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-12 lg:pt-16 lg:pb-16">
+        {/* 1. HERO SECTION — Editorial Ivory & Khujand Heritage */}
+        <section className="relative overflow-hidden bg-[#FAF7F2] border-b border-stone-200/80">
+          <div className="text-[#0D5C54]">
+            <GirehLattice className="opacity-30" />
+          </div>
+
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-16 lg:pb-18">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
               {/* Left Editorial Column */}
               <div className="lg:col-span-7 flex flex-col justify-between py-1">
                 <div>
-                  <p className="text-xs font-medium tracking-wide text-teal-800 mb-4">
-                    {t.hero.kicker}
-                  </p>
-                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 leading-[1.12] tracking-tight mb-5">
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54] mb-4">
+                    <TajikStarMark className="w-4 h-4 text-[#C48422]" />
+                    <span>{t.hero.kicker}</span>
+                  </div>
+                  <h1 className="text-3xl sm:text-4xl lg:text-[3.1rem] font-bold text-stone-900 font-editorial leading-[1.1] tracking-tight mb-5">
                     {t.hero.title}
                   </h1>
-                  <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mb-8">
+                  <p className="text-base sm:text-lg text-stone-700 leading-relaxed max-w-2xl mb-8">
                     {t.hero.subtitle}
                   </p>
                 </div>
@@ -328,7 +355,7 @@ export default function App() {
                 <div className="flex flex-wrap items-center gap-3">
                   <a
                     href="#projects"
-                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[#0D5C54] hover:bg-[#08443E] rounded-xl transition-colors whitespace-nowrap shrink-0"
                   >
                     <span>{t.hero.primaryCta}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -336,46 +363,57 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setPartnerModalOpen(true)}
-                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-3.5 text-sm font-semibold text-[#9E2A2B] bg-white hover:bg-[#F3EDE2] border border-stone-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <Handshake className="w-4 h-4" />
+                    <Handshake className="w-4 h-4 text-[#C48422]" />
                     <span>{t.partnerModal.ctaBtn}</span>
                   </button>
                   <a
                     href="#news"
-                    className="inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-700 hover:text-teal-900 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-stone-700 hover:text-[#0D5C54] rounded-xl transition-colors whitespace-nowrap shrink-0"
                   >
                     <span>{t.hero.secondaryCta}</span>
                   </a>
                 </div>
               </div>
 
-              {/* Right Documentary Media Column */}
+              {/* Right Documentary Media Column with Suzani Trim */}
               <div className="lg:col-span-5">
-                <div className="relative h-72 sm:h-96 lg:h-full min-h-[340px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-                  <ResilientImage
-                    src="./src/assets/images/hero_community_meeting_1795893773186.jpg"
-                    alt={t.hero.imageCaption}
-                    fallbackTitle={t.brandName}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
-                  <p className="absolute bottom-4 left-5 right-5 text-xs sm:text-sm font-medium text-white leading-snug">
-                    {t.hero.imageCaption}
-                  </p>
+                <div className="relative h-72 sm:h-96 lg:h-full min-h-[360px] rounded-2xl overflow-hidden border border-stone-300/80 bg-[#F3EDE2] shadow-lg flex flex-col">
+                  <div className="relative flex-1 overflow-hidden">
+                    <ResilientImage
+                      src="./src/assets/images/hero_community_meeting_1795893773186.jpg"
+                      alt={t.hero.imageCaption}
+                      fallbackTitle={t.brandName}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/20 to-transparent" />
+                    <p className="absolute bottom-4 left-5 right-5 text-xs sm:text-sm font-medium text-white leading-snug">
+                      {t.hero.imageCaption}
+                    </p>
+                  </div>
+                  <SuzaniRibbon />
                 </div>
               </div>
             </div>
 
-            {/* Full-Width 4-Column KPI Strip */}
-            <div className="mt-10 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+            {/* Full-Width 4-Column Impact Strip (charity: water clarity) */}
+            <div className="mt-12 pt-8 border-t border-stone-300/80 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
               {t.hero.kpis.map((kpi, idx) => (
                 <div key={idx} className="space-y-1">
-                  <div className="text-2xl sm:text-3xl font-bold text-teal-800 font-editorial tabular-nums">
+                  <div
+                    className={`text-2xl sm:text-3xl font-bold font-editorial tabular-nums ${
+                      idx === 1
+                        ? 'text-[#C48422]'
+                        : idx === 2
+                          ? 'text-[#9E2A2B]'
+                          : 'text-[#0D5C54]'
+                    }`}
+                  >
                     {kpi.value}
                   </div>
-                  <div className="text-sm font-semibold text-slate-900">{kpi.label}</div>
-                  <div className="text-xs text-slate-500">{kpi.detail}</div>
+                  <div className="text-sm font-semibold text-stone-900">{kpi.label}</div>
+                  <div className="text-xs text-stone-600">{kpi.detail}</div>
                 </div>
               ))}
             </div>
@@ -383,12 +421,13 @@ export default function App() {
         </section>
 
         {/* 2. ABOUT, DIRECTIONS, TIMELINE & TEAM */}
-        <section id="about" className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
+        <section id="about" className="py-16 lg:py-24 bg-[#F3EDE2] border-b border-stone-200/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-20">
             {/* Mission Split */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <div className="lg:col-span-5">
-                <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white">
+                <div className="rounded-2xl overflow-hidden border border-stone-300/80 bg-white shadow-sm">
+                  <SuzaniRibbon />
                   <div className="aspect-[4/3] w-full overflow-hidden">
                     <ResilientImage
                       src="./src/assets/images/about_khujand_courtyard_1795893772648.jpg"
@@ -397,23 +436,24 @@ export default function App() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="px-5 py-3.5 text-xs text-slate-600 border-t border-slate-100">
+                  <div className="px-5 py-3.5 text-xs font-medium text-stone-700 border-t border-stone-100 bg-[#FAF7F2]">
                     {t.about.regBadge}
                   </div>
                 </div>
               </div>
 
               <div className="lg:col-span-7 space-y-5">
-                <p className="text-xs font-semibold tracking-wider text-teal-800">
-                  {t.about.eyebrow}
-                </p>
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900 leading-tight">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#9E2A2B]">
+                  <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
+                  <span>{t.about.eyebrow}</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 font-editorial leading-tight">
                   {t.about.title}
                 </h2>
-                <p className="text-base sm:text-lg font-medium text-slate-800 leading-relaxed">
+                <p className="text-base sm:text-lg font-medium text-stone-800 leading-relaxed">
                   {t.about.lead}
                 </p>
-                <div className="space-y-4 text-sm sm:text-base text-slate-600 leading-relaxed">
+                <div className="space-y-4 text-sm sm:text-base text-stone-700 leading-relaxed">
                   {t.about.paragraphs.map((p, idx) => (
                     <p key={idx}>{p}</p>
                   ))}
@@ -424,27 +464,27 @@ export default function App() {
             {/* 6 Core Directions */}
             <div className="space-y-8">
               <div className="max-w-2xl">
-                <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial mb-2">
+                <h3 className="text-2xl sm:text-3xl font-bold text-stone-900 font-editorial mb-2">
                   {t.about.directionsTitle}
                 </h3>
-                <p className="text-sm sm:text-base text-slate-600">{t.about.directionsSubtitle}</p>
+                <p className="text-sm sm:text-base text-stone-600">{t.about.directionsSubtitle}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {WORK_DIRECTIONS.map((dir, index) => (
                   <div
                     key={dir.id}
-                    className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between hover:border-teal-700/50 transition-colors"
+                    className="bg-white border border-stone-200/90 rounded-2xl p-6 flex flex-col justify-between hover:border-[#0D5C54]/60 transition-colors"
                   >
                     <div>
-                      <div className="text-xs font-mono text-slate-500 mb-3 flex items-center justify-between">
-                        <span>{String(index + 1).padStart(2, '0')}.</span>
-                        <span className="tabular-nums">{dir.period}</span>
+                      <div className="text-xs font-mono text-[#0D5C54] mb-3 flex items-center justify-between">
+                        <span className="font-bold">{String(index + 1).padStart(2, '0')}.</span>
+                        <span className="tabular-nums text-stone-500">{dir.period}</span>
                       </div>
-                      <h4 className="text-lg font-bold text-slate-900 mb-2.5">
+                      <h4 className="text-lg font-bold text-stone-900 font-editorial mb-2.5">
                         {dir.title[lang]}
                       </h4>
-                      <p className="text-sm text-slate-600 leading-relaxed">
+                      <p className="text-sm text-stone-600 leading-relaxed">
                         {dir.description[lang]}
                       </p>
                     </div>
@@ -455,21 +495,25 @@ export default function App() {
 
             {/* Institutional Timeline */}
             <div className="space-y-8">
-              <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial">
+              <h3 className="text-2xl sm:text-3xl font-bold text-stone-900 font-editorial">
                 {t.about.timelineTitle}
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {TIMELINE_MILESTONES.map((ms) => (
+                {TIMELINE_MILESTONES.map((ms, idx) => (
                   <div
                     key={ms.year}
-                    className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2"
+                    className="bg-white border border-stone-200/90 rounded-2xl p-5 space-y-2 relative overflow-hidden"
                   >
-                    <div className="text-sm font-bold font-mono text-teal-800 tabular-nums">
+                    <div
+                      className={`text-sm font-bold font-mono tabular-nums ${
+                        idx % 2 === 0 ? 'text-[#0D5C54]' : 'text-[#9E2A2B]'
+                      }`}
+                    >
                       {ms.year}
                     </div>
-                    <h4 className="text-base font-bold text-slate-900">{ms.title[lang]}</h4>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    <h4 className="text-base font-bold text-stone-900">{ms.title[lang]}</h4>
+                    <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
                       {ms.description[lang]}
                     </p>
                   </div>
@@ -490,21 +534,22 @@ export default function App() {
         </section>
 
         {/* 3. PROJECTS & PROGRAMS + ENGLISH ACCESS CALL */}
-        <section id="projects" className="py-16 lg:py-24 bg-white border-b border-slate-200">
+        <section id="projects" className="py-16 lg:py-24 bg-white border-b border-stone-200/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <div className="max-w-2xl space-y-2">
-                <p className="text-xs font-semibold tracking-wider text-teal-800">
-                  {t.projects.eyebrow}
-                </p>
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                  <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
+                  <span>{t.projects.eyebrow}</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 font-editorial">
                   {t.projects.title}
                 </h2>
-                <p className="text-sm sm:text-base text-slate-600">{t.projects.subtitle}</p>
+                <p className="text-sm sm:text-base text-stone-600">{t.projects.subtitle}</p>
               </div>
 
               {/* Filter Tabs */}
-              <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/70 self-start">
+              <div className="inline-flex items-center p-1 bg-[#F3EDE2] rounded-xl border border-stone-200/80 self-start">
                 {(
                   [
                     ['all', t.projects.filterAll],
@@ -518,8 +563,8 @@ export default function App() {
                     onClick={() => setProjectFilter(key)}
                     className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       projectFilter === key
-                        ? 'bg-white text-teal-800 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-[#0D5C54] text-white shadow-xs'
+                        : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
                     {label}
@@ -533,10 +578,10 @@ export default function App() {
               {filteredProjects.map((project) => (
                 <div
                   key={project.id}
-                  className="bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-teal-700/60 transition-colors"
+                  className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/60 transition-colors"
                 >
                   <div>
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-slate-200">
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3EDE2]">
                       <ResilientImage
                         src={project.imageUrl || ''}
                         alt={project.title[lang]}
@@ -545,10 +590,10 @@ export default function App() {
                       />
                     </div>
                     <div className="p-6 space-y-3">
-                      <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                      <div className="text-xs text-stone-500 flex flex-wrap items-center gap-2">
                         <span
                           className={`font-semibold ${
-                            project.status === 'active' ? 'text-teal-800' : 'text-slate-600'
+                            project.status === 'active' ? 'text-[#0D5C54]' : 'text-stone-600'
                           }`}
                         >
                           {project.status === 'active'
@@ -558,10 +603,10 @@ export default function App() {
                         <span aria-hidden="true">·</span>
                         <span className="font-mono tabular-nums">{project.period}</span>
                       </div>
-                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
+                      <h3 className="text-lg font-bold text-stone-900 font-editorial leading-snug">
                         {project.title[lang]}
                       </h3>
-                      <p className="text-sm text-slate-600 leading-relaxed">
+                      <p className="text-sm text-stone-600 leading-relaxed">
                         {project.summary[lang]}
                       </p>
                     </div>
@@ -571,7 +616,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setSelectedProject(project)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:text-teal-950 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] cursor-pointer"
                     >
                       <span>{t.projects.detailsBtn}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -582,88 +627,96 @@ export default function App() {
             </div>
 
             {/* Featured Announcement: English Access Scholarship 2026–2028 */}
-            <div className="bg-teal-950 text-white rounded-2xl p-6 sm:p-10 space-y-6">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-teal-800/80 pb-6">
-                <div>
-                  <p className="text-xs font-medium text-amber-400 mb-1.5">
-                    {t.projects.accessSubtitle}
-                  </p>
-                  <h3 className="text-2xl sm:text-3xl font-bold font-editorial">
-                    {t.projects.accessTitle}
-                  </h3>
-                </div>
-                <a
-                  href="#contacts"
-                  className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shrink-0 self-start"
-                >
-                  {t.nav.contactBtn}
-                </a>
+            <div className="relative overflow-hidden bg-tajik-emerald-deep text-white rounded-2xl border border-[#0D5C54]">
+              <SuzaniRibbon variant="dark" />
+              <div className="text-white">
+                <GirehLattice className="opacity-35" />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-teal-900/60 border border-teal-800 rounded-xl p-5 space-y-2.5">
-                  <h4 className="text-base font-bold text-white">{t.projects.accessStudentRole}</h4>
-                  <p className="text-sm text-teal-100 leading-relaxed">
-                    {t.projects.accessStudentDesc}
-                  </p>
-                  <p className="text-xs text-teal-200">{t.projects.accessStudentDocs}</p>
-                  <p className="text-xs font-semibold text-amber-300 pt-1">
-                    {t.projects.accessStudentDeadline}
-                  </p>
+              <div className="relative p-6 sm:p-10 space-y-6">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/15 pb-6">
+                  <div>
+                    <p className="text-xs font-semibold text-[#F5C15C] mb-1.5">
+                      {t.projects.accessSubtitle}
+                    </p>
+                    <h3 className="text-2xl sm:text-3xl font-bold font-editorial">
+                      {t.projects.accessTitle}
+                    </h3>
+                  </div>
+                  <a
+                    href="#contacts"
+                    className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold text-stone-950 bg-[#F5C15C] hover:bg-[#e5b04a] rounded-xl transition-colors whitespace-nowrap shrink-0 self-start"
+                  >
+                    {t.nav.contactBtn}
+                  </a>
                 </div>
 
-                <div className="bg-teal-900/60 border border-teal-800 rounded-xl p-5 space-y-2.5">
-                  <h4 className="text-base font-bold text-white">{t.projects.accessTeacherRole}</h4>
-                  <p className="text-sm text-teal-100 leading-relaxed">
-                    {t.projects.accessTeacherDesc}
-                  </p>
-                  <p className="text-xs text-teal-200">{t.projects.accessTeacherReqs}</p>
-                  <p className="text-xs font-semibold text-amber-300 pt-1">
-                    {t.projects.accessTeacherDeadline}
-                  </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-white/[0.06] border border-white/15 rounded-xl p-5 space-y-2.5">
+                    <h4 className="text-base font-bold text-white">{t.projects.accessStudentRole}</h4>
+                    <p className="text-sm text-stone-200 leading-relaxed">
+                      {t.projects.accessStudentDesc}
+                    </p>
+                    <p className="text-xs text-stone-300">{t.projects.accessStudentDocs}</p>
+                    <p className="text-xs font-semibold text-[#F5C15C] pt-1">
+                      {t.projects.accessStudentDeadline}
+                    </p>
+                  </div>
+
+                  <div className="bg-white/[0.06] border border-white/15 rounded-xl p-5 space-y-2.5">
+                    <h4 className="text-base font-bold text-white">{t.projects.accessTeacherRole}</h4>
+                    <p className="text-sm text-stone-200 leading-relaxed">
+                      {t.projects.accessTeacherDesc}
+                    </p>
+                    <p className="text-xs text-stone-300">{t.projects.accessTeacherReqs}</p>
+                    <p className="text-xs font-semibold text-[#F5C15C] pt-1">
+                      {t.projects.accessTeacherDeadline}
+                    </p>
+                  </div>
                 </div>
+
+                <p className="text-xs text-stone-200 font-mono tabular-nums">
+                  {t.projects.accessHotline}
+                </p>
               </div>
-
-              <p className="text-xs text-teal-200 font-mono tabular-nums">
-                {t.projects.accessHotline}
-              </p>
             </div>
           </div>
         </section>
 
         {/* 4. DYNAMIC NEWSROOM */}
-        <section id="news" className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
+        <section id="news" className="py-16 lg:py-24 bg-[#FAF7F2] border-b border-stone-200/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
               <div className="max-w-2xl space-y-2">
-                <p className="text-xs font-semibold tracking-wider text-teal-800">
-                  {t.news.eyebrow}
-                </p>
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                  <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
+                  <span>{t.news.eyebrow}</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 font-editorial">
                   {t.news.title}
                 </h2>
-                <p className="text-sm sm:text-base text-slate-600">{t.news.subtitle}</p>
+                <p className="text-sm sm:text-base text-stone-600">{t.news.subtitle}</p>
               </div>
 
               <div className="relative w-full lg:w-72">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={newsQuery}
                   onChange={(e) => setNewsQuery(e.target.value)}
                   placeholder={t.news.searchPlaceholder}
-                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-700"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl focus:outline-none focus:border-[#0D5C54]"
                 />
               </div>
             </div>
 
             {/* Category Filter Bar */}
-            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/70 rounded-xl w-fit">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#F3EDE2] border border-stone-200/70 rounded-xl w-fit">
               <button
                 type="button"
                 onClick={() => setNewsCategory('all')}
                 className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  newsCategory === 'all' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                  newsCategory === 'all' ? 'bg-[#0D5C54] text-white shadow-xs' : 'text-stone-600'
                 }`}
               >
                 {t.news.allCategories}
@@ -674,7 +727,7 @@ export default function App() {
                   type="button"
                   onClick={() => setNewsCategory(cat)}
                   className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    newsCategory === cat ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                    newsCategory === cat ? 'bg-[#0D5C54] text-white shadow-xs' : 'text-stone-600'
                   }`}
                 >
                   {t.news.categories[cat]}
@@ -683,7 +736,7 @@ export default function App() {
             </div>
 
             {filteredNews.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm text-slate-500">
+              <div className="bg-white border border-stone-200 rounded-2xl p-10 text-center text-sm text-stone-500">
                 {t.news.emptyState}
               </div>
             ) : (
@@ -691,10 +744,10 @@ export default function App() {
                 {filteredNews.map((item) => (
                   <article
                     key={item.id}
-                    className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-teal-700/60 transition-colors"
+                    className="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/60 transition-colors"
                   >
                     <div>
-                      <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#F3EDE2]">
                         <ResilientImage
                           src={item.imageUrl}
                           alt={getArticleTitle(item)}
@@ -703,17 +756,17 @@ export default function App() {
                         />
                       </div>
                       <div className="p-6 space-y-3">
-                        <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-teal-800">
+                        <div className="text-xs text-stone-500 flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#0D5C54]">
                             {t.news.categories[item.category]}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">{item.date}</span>
                         </div>
-                        <h3 className="text-xl font-bold text-slate-900 font-editorial leading-snug">
+                        <h3 className="text-xl font-bold text-stone-900 font-editorial leading-snug">
                           {getArticleTitle(item)}
                         </h3>
-                        <p className="text-sm text-slate-600 leading-relaxed">
+                        <p className="text-sm text-stone-600 leading-relaxed">
                           {getArticleExcerpt(item)}
                         </p>
                       </div>
@@ -723,7 +776,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setSelectedArticle(item)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-900 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C48422] hover:text-[#9E2A2B] cursor-pointer"
                       >
                         <span>{t.news.readMore}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -736,38 +789,39 @@ export default function App() {
           </div>
         </section>
 
-        {/* 5. COMPLIANCE, FINANCIAL TRANSPARENCY (2023–2026) & PUBLICATIONS */}
-        <section id="documents" className="py-16 lg:py-24 bg-white border-b border-slate-200">
+        {/* 5. COMPLIANCE, TRANSPARENCY (85/10/5), IOM PSEA SCORE & HISTORICAL CERTIFICATES */}
+        <section id="documents" className="py-16 lg:py-24 bg-white border-b border-stone-200/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-20">
             {/* Financial Transparency & Annual Reports Block */}
             <div className="space-y-10">
               <div className="max-w-3xl space-y-2">
-                <p className="text-xs font-semibold tracking-wider text-teal-800">
-                  {t.transparency.eyebrow}
-                </p>
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                  <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
+                  <span>{t.transparency.eyebrow}</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 font-editorial">
                   {t.transparency.title}
                 </h2>
-                <p className="text-sm sm:text-base text-slate-600">{t.transparency.subtitle}</p>
+                <p className="text-sm sm:text-base text-stone-600">{t.transparency.subtitle}</p>
               </div>
 
               {/* 85 / 10 / 5 Visual Allocation Bar + Breakdown */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+              <div className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-6 sm:p-8 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <PieChart className="w-5 h-5 text-teal-800 shrink-0" />
-                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 font-editorial">
+                    <PieChart className="w-5 h-5 text-[#0D5C54] shrink-0" />
+                    <h3 className="text-lg sm:text-xl font-bold text-stone-900 font-editorial">
                       {t.transparency.allocationTitle}
                     </h3>
                   </div>
-                  <span className="text-xs font-mono text-slate-500 tabular-nums">
+                  <span className="text-xs font-mono text-stone-600 tabular-nums">
                     85% · 10% · 5%
                   </span>
                 </div>
 
                 {/* Stacked Proportional Bar */}
                 <div
-                  className="h-5 w-full rounded-xl overflow-hidden flex bg-slate-200"
+                  className="h-5 w-full rounded-xl overflow-hidden flex bg-stone-200"
                   role="img"
                   aria-label="85% direct programs, 10% community development, 5% administration"
                 >
@@ -785,58 +839,126 @@ export default function App() {
                   {BUDGET_ALLOCATION.map((seg) => (
                     <div
                       key={seg.id}
-                      className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5"
+                      className="bg-white border border-stone-200 rounded-xl p-5 space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-800">
                           <span className={`w-2.5 h-2.5 rounded-full ${seg.dotClass}`} />
                           <span>{seg.label[lang]}</span>
                         </span>
-                        <span className="text-xl font-bold font-editorial text-teal-800 tabular-nums">
+                        <span className="text-xl font-bold font-editorial text-[#0D5C54] tabular-nums">
                           {seg.percent}%
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-xs text-stone-600 leading-relaxed">
                         {seg.description[lang]}
                       </p>
                     </div>
                   ))}
                 </div>
 
-                <p className="text-xs text-slate-500">{t.transparency.allocationNote}</p>
+                <p className="text-xs text-stone-500">{t.transparency.allocationNote}</p>
+              </div>
+
+              {/* IOM / UN Annex X PSEA Partner Assessment Scorecard (July 28, 2025) */}
+              <div className="bg-[#FAF7F2] border border-stone-200 rounded-2xl overflow-hidden">
+                <SuzaniRibbon />
+                <div className="p-6 sm:p-8 space-y-6">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b border-stone-200">
+                    <div className="space-y-2 max-w-2xl">
+                      <div className="text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                        {t.pseaVerification.eyebrow}
+                      </div>
+                      <h3 className="text-xl sm:text-2xl font-bold font-editorial text-stone-900">
+                        {t.pseaVerification.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                        {t.pseaVerification.subtitle}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
+                      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0D5C54] text-white text-xs sm:text-sm font-bold shadow-xs">
+                        <Award className="w-4 h-4 text-[#F5C15C] shrink-0" />
+                        <span>{t.pseaVerification.scoreBadge}</span>
+                      </div>
+                      <span className="text-[11px] font-mono text-stone-600">
+                        {t.pseaVerification.assessedBy}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {IOM_PSEA_STANDARDS.map((std) => (
+                      <div
+                        key={std.id}
+                        className="bg-white border border-stone-200/90 rounded-xl p-4 space-y-2"
+                      >
+                        <div className="flex items-center justify-between text-xs font-mono text-[#0D5C54]">
+                          <span className="font-bold">0{std.number}</span>
+                          {std.verified && (
+                            <CheckCircle2 className="w-4 h-4 text-[#0D5C54] shrink-0" />
+                          )}
+                        </div>
+                        <h4 className="text-sm font-bold text-stone-900 leading-snug">
+                          {std.title[lang]}
+                        </h4>
+                        <p className="text-xs text-stone-600 leading-relaxed">
+                          {std.finding[lang]}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-stone-200/80">
+                    <span className="text-xs text-stone-600">
+                      Annex X · PSEA Implementing Partner Assessment · IOM Tajikistan
+                    </span>
+                    <a
+                      href={IOM_PSEA_PDF_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0D5C54] hover:bg-[#08443E] rounded-xl transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>{t.pseaVerification.openPdfBtn}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </div>
               </div>
 
               {/* Annual Reports 2023–2026 Download & Inspect Grid */}
               <div className="space-y-5">
                 <div>
-                  <h3 className="text-2xl font-bold text-slate-900 font-editorial mb-1">
+                  <h3 className="text-2xl font-bold text-stone-900 font-editorial mb-1">
                     {t.transparency.reportsTitle}
                   </h3>
-                  <p className="text-sm text-slate-600">{t.transparency.reportsSubtitle}</p>
+                  <p className="text-sm text-stone-600">{t.transparency.reportsSubtitle}</p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                   {ANNUAL_REPORTS.map((rep) => (
                     <div
                       key={rep.year}
-                      className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4 hover:border-teal-700/60 transition-colors"
+                      className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-5 flex flex-col justify-between space-y-4 hover:border-[#0D5C54]/60 transition-colors"
                     >
                       <div className="space-y-2.5">
-                        <div className="flex items-center justify-between text-xs font-mono text-slate-500">
-                          <span className="text-base font-bold text-teal-800 tabular-nums">
+                        <div className="flex items-center justify-between text-xs font-mono text-stone-500">
+                          <span className="text-base font-bold text-[#0D5C54] tabular-nums">
                             {rep.year}
                           </span>
                           <span>{rep.code}</span>
                         </div>
-                        <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                        <h4 className="text-sm font-bold text-stone-900 leading-snug">
                           {rep.title[lang]}
                         </h4>
-                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                        <p className="text-xs text-stone-600 leading-relaxed line-clamp-3">
                           {rep.summary[lang]}
                         </p>
-                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                        <div className="pt-2 border-t border-stone-200/80 flex items-center justify-between text-xs text-stone-600">
                           <span>{t.transparency.beneficiariesLabel}:</span>
-                          <span className="font-bold text-slate-900 tabular-nums">
+                          <span className="font-bold text-stone-900 tabular-nums">
                             {rep.beneficiaries}
                           </span>
                         </div>
@@ -846,14 +968,14 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setSelectedReport(rep)}
-                          className="w-full py-2 px-3 text-xs font-semibold text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors cursor-pointer"
+                          className="w-full py-2 px-3 text-xs font-semibold text-[#0D5C54] bg-white hover:bg-[#0D5C54]/10 border border-[#0D5C54]/30 rounded-lg transition-colors cursor-pointer"
                         >
                           {t.transparency.viewReportBtn}
                         </button>
                         <button
                           type="button"
                           onClick={() => downloadAnnualReportSummary(rep, lang)}
-                          className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-medium text-slate-700 hover:text-slate-950 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-medium text-stone-700 hover:text-stone-950 bg-white hover:bg-stone-100 border border-stone-200 rounded-lg transition-colors cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span>{t.transparency.downloadReportBtn}</span>
@@ -865,33 +987,83 @@ export default function App() {
               </div>
             </div>
 
-            {/* Institutional Policies (PSEA, GEP, Charter, Summary) */}
-            <div className="space-y-8 pt-6 border-t border-slate-200">
+            {/* Authentic Historical Certificates Gallery */}
+            <div className="space-y-8 pt-6 border-t border-stone-200">
               <div className="max-w-2xl space-y-2">
-                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#9E2A2B]">
+                  <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
+                  <span>{t.certificates.eyebrow}</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 font-editorial">
+                  {t.certificates.title}
+                </h2>
+                <p className="text-sm sm:text-base text-stone-600">{t.certificates.subtitle}</p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {INSTITUTIONAL_CERTIFICATES.map((cert) => (
+                  <button
+                    key={cert.id}
+                    type="button"
+                    onClick={() => setSelectedCertificate(cert)}
+                    className="group text-left bg-[#FAF7F2] border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D5C54]/70 hover:shadow-md transition-all cursor-pointer"
+                  >
+                    <div>
+                      <OrientedCertificateImage
+                        src={cert.imageUrl}
+                        alt={cert.title[lang]}
+                        rotation={cert.rotation}
+                        className="w-full aspect-[4/3] border-b border-stone-200"
+                      />
+                      <div className="p-5 space-y-2">
+                        <div className="text-xs font-mono text-[#0D5C54] font-semibold">
+                          {cert.year} · {cert.issuer[lang]}
+                        </div>
+                        <h3 className="text-base font-bold text-stone-900 font-editorial leading-snug group-hover:text-[#0D5C54] transition-colors">
+                          {cert.title[lang]}
+                        </h3>
+                        <p className="text-xs text-stone-600 leading-relaxed line-clamp-3">
+                          {cert.description[lang]}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="px-5 pb-5 pt-2 flex items-center gap-1.5 text-xs font-semibold text-[#C48422] group-hover:text-[#9E2A2B] transition-colors">
+                      <span>{t.certificates.inspectBtn}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Institutional Policies (PSEA, GEP, Charter, Summary) */}
+            <div className="space-y-8 pt-6 border-t border-stone-200">
+              <div className="max-w-2xl space-y-2">
+                <p className="text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
                   {t.documents.eyebrow}
                 </p>
-                <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial">
+                <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 font-editorial">
                   {t.documents.title}
                 </h2>
-                <p className="text-sm sm:text-base text-slate-600">{t.documents.subtitle}</p>
+                <p className="text-sm sm:text-base text-stone-600">{t.documents.subtitle}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {POLICY_DOCUMENTS.map((docItem) => (
                   <div
                     key={docItem.id}
-                    className="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col justify-between space-y-5 hover:border-teal-700/60 transition-colors"
+                    className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-6 flex flex-col justify-between space-y-5 hover:border-[#0D5C54]/60 transition-colors"
                   >
                     <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs font-mono text-slate-500">
+                      <div className="flex items-center justify-between text-xs font-mono text-stone-500">
                         <span>{docItem.code}</span>
-                        <FileText className="w-4 h-4 text-teal-700" />
+                        <FileText className="w-4 h-4 text-[#0D5C54]" />
                       </div>
-                      <h3 className="text-base font-bold text-slate-900 leading-snug">
+                      <h3 className="text-base font-bold text-stone-900 leading-snug">
                         {docItem.title[lang]}
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
                         {docItem.summary[lang]}
                       </p>
                     </div>
@@ -899,7 +1071,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setSelectedPolicy(docItem)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:text-teal-950 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] cursor-pointer"
                     >
                       <span>{t.documents.viewDoc}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -910,22 +1082,22 @@ export default function App() {
             </div>
 
             {/* Publications Archive */}
-            <div className="space-y-6 pt-6 border-t border-slate-200">
+            <div className="space-y-6 pt-6 border-t border-stone-200">
               <div>
-                <h3 className="text-2xl font-bold text-slate-900 font-editorial mb-1.5">
+                <h3 className="text-2xl font-bold text-stone-900 font-editorial mb-1.5">
                   {t.documents.publicationsTitle}
                 </h3>
-                <p className="text-sm text-slate-600">{t.documents.publicationsSubtitle}</p>
+                <p className="text-sm text-stone-600">{t.documents.publicationsSubtitle}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {PUBLICATIONS.map((pub) => (
                   <div
                     key={pub.id}
-                    className="border border-slate-200 rounded-xl p-5 bg-white space-y-2"
+                    className="border border-stone-200 rounded-xl p-5 bg-[#FAF7F2]/60 space-y-2"
                   >
-                    <div className="text-xs text-slate-500 flex items-center gap-2">
-                      <span className="font-mono font-semibold text-teal-800 tabular-nums">
+                    <div className="text-xs text-stone-500 flex items-center gap-2">
+                      <span className="font-mono font-semibold text-[#0D5C54] tabular-nums">
                         {pub.year}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -933,10 +1105,10 @@ export default function App() {
                       <span aria-hidden="true">·</span>
                       <span>{pub.type[lang]}</span>
                     </div>
-                    <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                    <h4 className="text-sm font-bold text-stone-900 leading-snug">
                       {pub.title[lang]}
                     </h4>
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <p className="text-xs text-stone-600 leading-relaxed">
                       {pub.description[lang]}
                     </p>
                   </div>
@@ -947,48 +1119,48 @@ export default function App() {
         </section>
 
         {/* 6. GEOGRAPHIC REACH: INTERACTIVE SUGHD & TAJIKISTAN MAP + REGIONAL DESKS */}
-        <section className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
+        <section className="py-16 lg:py-24 bg-[#F3EDE2] border-b border-stone-200/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
             <div className="max-w-2xl space-y-2">
-              <p className="text-xs font-semibold tracking-wider text-teal-800">
-                {t.geography.eyebrow}
-              </p>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
+                <span>{t.geography.eyebrow}</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 font-editorial">
                 {t.geography.title}
               </h2>
-              <p className="text-sm sm:text-base text-slate-600">{t.geography.subtitle}</p>
+              <p className="text-sm sm:text-base text-stone-600">{t.geography.subtitle}</p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Interactive Schematic Map */}
-              <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-                <div className="text-sm font-bold text-slate-900">{t.geography.mapTitle}</div>
+              <div className="lg:col-span-6 bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                <div className="text-sm font-bold text-stone-900">{t.geography.mapTitle}</div>
 
-                <div className="relative aspect-[5/4] w-full rounded-xl bg-slate-50 border border-slate-200/80 overflow-hidden">
+                <div className="relative aspect-[5/4] w-full rounded-xl bg-[#FAF7F2] border border-stone-200/80 overflow-hidden">
                   <svg
                     viewBox="0 0 100 100"
                     className="w-full h-full"
                     role="img"
                     aria-label={t.geography.mapTitle}
                   >
-                    {/* Subtle stylized regional silhouettes (Sughd North + Central/Khatlon South) */}
                     <path
                       d="M12,48 L22,36 L34,30 L42,14 L58,10 L72,24 L67,34 L54,48 L28,53 Z"
-                      fill="#e2f2f0"
-                      stroke="#0f766e"
-                      strokeWidth="0.8"
+                      fill="#DCECE9"
+                      stroke="#0D5C54"
+                      strokeWidth="0.85"
                     />
                     <path
                       d="M22,56 L58,52 L82,58 L86,82 L58,88 L26,86 Z"
-                      fill="#f1f5f9"
-                      stroke="#94a3b8"
-                      strokeWidth="0.6"
+                      fill="#EFEAE0"
+                      stroke="#9C8F7C"
+                      strokeWidth="0.65"
                       strokeDasharray="1.5 1.5"
                     />
-                    <text x="16" y="21" fontSize="3.4" fill="#0f766e" fontWeight="700">
+                    <text x="16" y="21" fontSize="3.4" fill="#0D5C54" fontWeight="700">
                       SUGHD · СОГД
                     </text>
-                    <text x="58" y="68" fontSize="3.2" fill="#475569" fontWeight="600">
+                    <text x="58" y="68" fontSize="3.2" fill="#57534E" fontWeight="600">
                       KHATLON · ХАТЛОН
                     </text>
 
@@ -996,10 +1168,10 @@ export default function App() {
                     {REGIONAL_HUBS.map((hub) => {
                       const isSelected = hub.id === selectedHub.id;
                       const pinColor = hub.isHeadquarters
-                        ? '#d97706'
+                        ? '#C48422'
                         : hub.region === 'khatlon'
-                          ? '#0284c7'
-                          : '#0f766e';
+                          ? '#1D3E6E'
+                          : '#0D5C54';
                       return (
                         <g
                           key={hub.id}
@@ -1021,7 +1193,7 @@ export default function App() {
                               cy={hub.mapY}
                               r="5.2"
                               fill={pinColor}
-                              fillOpacity="0.22"
+                              fillOpacity="0.24"
                             />
                           )}
                           <circle
@@ -1037,7 +1209,7 @@ export default function App() {
                               x={hub.mapX + 3.6}
                               y={hub.mapY + 1.1}
                               fontSize="3"
-                              fill="#0f172a"
+                              fill="#1C1917"
                               fontWeight={isSelected ? '700' : '600'}
                             >
                               {hub.name[lang].split(' (')[0]}
@@ -1050,17 +1222,17 @@ export default function App() {
                 </div>
 
                 {/* Map Legend */}
-                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                <div className="flex flex-wrap items-center gap-4 text-xs text-stone-600">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#C48422]" />
                     <span>{t.geography.mapLegendHq}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-teal-700" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#0D5C54]" />
                     <span>{t.geography.mapLegendSughd}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-sky-600" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#1D3E6E]" />
                     <span>{t.geography.mapLegendKhatlon}</span>
                   </span>
                 </div>
@@ -1068,21 +1240,21 @@ export default function App() {
 
               {/* Selected Hub Details + District Selector Grid */}
               <div className="lg:col-span-6 space-y-5">
-                <div className="bg-white border border-teal-700/30 rounded-2xl p-6 space-y-3 shadow-xs">
-                  <div className="text-xs font-semibold text-teal-800">
+                <div className="bg-white border border-[#0D5C54]/30 rounded-2xl p-6 space-y-3 shadow-xs">
+                  <div className="text-xs font-semibold text-[#0D5C54]">
                     {t.geography.selectedHubLabel} · {selectedHub.role[lang]}
                   </div>
-                  <h3 className="text-xl font-bold text-slate-900 font-editorial">
+                  <h3 className="text-xl font-bold text-stone-900 font-editorial">
                     {selectedHub.name[lang]}
                   </h3>
-                  <p className="text-sm text-slate-700 leading-relaxed">
+                  <p className="text-sm text-stone-700 leading-relaxed">
                     {selectedHub.focus[lang]}
                   </p>
-                  <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+                  <div className="pt-3 border-t border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-stone-600">
                     <span>{selectedHub.addressOrDesk[lang]}</span>
                     <a
                       href={`tel:${selectedHub.hotline.replace(/\s+/g, '')}`}
-                      className="font-mono font-bold text-teal-800 hover:underline tabular-nums shrink-0"
+                      className="font-mono font-bold text-[#0D5C54] hover:underline tabular-nums shrink-0"
                     >
                       {t.geography.hotlineLabel} {selectedHub.hotline}
                     </a>
@@ -1090,7 +1262,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-2.5">
-                  <div className="text-xs font-semibold text-slate-500">
+                  <div className="text-xs font-semibold text-stone-500">
                     {t.geography.allDistrictsTitle}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1103,14 +1275,14 @@ export default function App() {
                           onClick={() => setSelectedHubId(hub.id)}
                           className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-teal-900 text-white border-teal-900'
-                              : 'bg-white text-slate-800 border-slate-200 hover:border-teal-700/60'
+                              ? 'bg-[#0D5C54] text-white border-[#0D5C54]'
+                              : 'bg-white text-stone-800 border-stone-200 hover:border-[#0D5C54]/60'
                           }`}
                         >
                           <div className="text-xs font-bold leading-snug">{hub.name[lang]}</div>
                           <div
                             className={`text-[11px] font-mono tabular-nums mt-1 ${
-                              active ? 'text-teal-200' : 'text-slate-500'
+                              active ? 'text-stone-200' : 'text-stone-500'
                             }`}
                           >
                             {hub.hotline}
@@ -1126,23 +1298,24 @@ export default function App() {
         </section>
 
         {/* 7. PARTNERS & STATE COOPERATION */}
-        <section className="py-16 lg:py-24 bg-white border-b border-slate-200">
+        <section className="py-16 lg:py-24 bg-white border-b border-stone-200/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-14">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <div className="max-w-2xl space-y-2">
-                <p className="text-xs font-semibold tracking-wider text-teal-800">
-                  {t.partners.eyebrow}
-                </p>
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                  <TajikStarMark className="w-3.5 h-3.5 text-[#C48422]" />
+                  <span>{t.partners.eyebrow}</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 font-editorial">
                   {t.partners.title}
                 </h2>
-                <p className="text-sm sm:text-base text-slate-600">{t.partners.subtitle}</p>
+                <p className="text-sm sm:text-base text-stone-600">{t.partners.subtitle}</p>
               </div>
 
               <button
                 type="button"
                 onClick={() => setPartnerModalOpen(true)}
-                className="inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl transition-colors whitespace-nowrap shrink-0 self-start cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-sm font-semibold text-white bg-[#C48422] hover:bg-[#A86F1A] rounded-xl transition-colors whitespace-nowrap shrink-0 self-start cursor-pointer"
               >
                 <Handshake className="w-4 h-4" />
                 <span>{t.partnerModal.ctaBtn}</span>
@@ -1152,11 +1325,11 @@ export default function App() {
             <PartnersMarquee partners={partnersList} lang={lang} dataSaver={dataSaver} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-                <h3 className="text-xl font-bold text-slate-900 font-editorial">
+              <div className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-6 sm:p-8 space-y-4">
+                <h3 className="text-xl font-bold text-stone-900 font-editorial">
                   {t.partners.networksTitle}
                 </h3>
-                <ul className="space-y-3 text-sm text-slate-700 list-disc pl-5">
+                <ul className="space-y-3 text-sm text-stone-700 list-disc pl-5">
                   {NETWORKS_LIST[lang].map((net, i) => (
                     <li key={i} className="leading-relaxed">
                       {net}
@@ -1165,15 +1338,15 @@ export default function App() {
                 </ul>
               </div>
 
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-                <div className="text-xs font-semibold text-teal-800">
+              <div className="bg-[#FAF7F2] border border-stone-200/90 rounded-2xl p-6 sm:p-8 space-y-4">
+                <div className="text-xs font-semibold text-[#0D5C54]">
                   {t.partners.statePlanBadge}
                 </div>
-                <h3 className="text-xl font-bold text-slate-900 font-editorial">
+                <h3 className="text-xl font-bold text-stone-900 font-editorial">
                   {t.partners.stateTitle}
                 </h3>
-                <p className="text-sm text-slate-600">{t.partners.stateSubtitle}</p>
-                <ol className="space-y-2 text-xs sm:text-sm text-slate-700 list-decimal pl-5">
+                <p className="text-sm text-stone-600">{t.partners.stateSubtitle}</p>
+                <ol className="space-y-2 text-xs sm:text-sm text-stone-700 list-decimal pl-5">
                   {SIX_PARTY_SIGNATORIES[lang].map((party, i) => (
                     <li key={i} className="leading-relaxed">
                       {party}
@@ -1186,57 +1359,81 @@ export default function App() {
         </section>
 
         {/* 8. DEDICATED CONFIDENTIAL FEEDBACK & WHISTLEBLOWING MECHANISM (PSEA / CRM) */}
-        <section className="py-14 lg:py-20 bg-teal-950 text-white border-b border-teal-900">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <section className="relative overflow-hidden bg-tajik-emerald-deep text-white border-b border-[#0D5C54]">
+          <SuzaniRibbon variant="dark" />
+          <div className="text-white">
+            <GirehLattice className="opacity-35" />
+          </div>
+
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-4">
-              <p className="text-xs font-semibold tracking-wider text-amber-400">
+              <p className="text-xs font-semibold tracking-wider uppercase text-[#F5C15C]">
                 {t.whistleblowing.eyebrow}
               </p>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold font-editorial leading-tight">
                 {t.whistleblowing.title}
               </h2>
-              <p className="text-sm sm:text-base text-teal-100 leading-relaxed max-w-2xl">
+              <p className="text-sm sm:text-base text-stone-200 leading-relaxed max-w-2xl">
                 {t.whistleblowing.subtitle}
               </p>
-              <div className="pt-2">
+              <p className="text-xs text-stone-300 leading-relaxed max-w-2xl">
+                {t.whistleblowing.officersNotice}
+              </p>
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setWhistleblowingOpen(true)}
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-stone-950 bg-[#F5C15C] hover:bg-[#e5b04a] rounded-xl transition-colors cursor-pointer"
                 >
                   <ShieldAlert className="w-4 h-4 shrink-0" />
                   <span>{t.whistleblowing.ctaButton}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setPseaLeafletOpen(true)}
+                  className="inline-flex items-center gap-2 px-5 py-3.5 text-xs sm:text-sm font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl transition-colors cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 shrink-0" />
+                  <span>{t.whistleblowing.leafletBtn}</span>
+                </button>
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-teal-900/60 border border-teal-800 rounded-2xl p-6 space-y-3.5">
-              <div className="flex items-start gap-3 text-sm text-teal-50">
-                <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div className="lg:col-span-5 bg-white/[0.06] border border-white/15 rounded-2xl p-6 space-y-3.5">
+              <div className="flex items-start gap-3 text-sm text-stone-100">
+                <ShieldCheck className="w-5 h-5 text-[#F5C15C] shrink-0 mt-0.5" />
                 <span>{t.whistleblowing.guarantee1}</span>
               </div>
-              <div className="flex items-start gap-3 text-sm text-teal-50">
-                <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 text-sm text-stone-100">
+                <ShieldCheck className="w-5 h-5 text-[#F5C15C] shrink-0 mt-0.5" />
                 <span>{t.whistleblowing.guarantee2}</span>
               </div>
-              <div className="flex items-start gap-3 text-sm text-teal-50">
-                <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 text-sm text-stone-100">
+                <ShieldCheck className="w-5 h-5 text-[#F5C15C] shrink-0 mt-0.5" />
                 <span>{t.whistleblowing.guarantee3}</span>
+              </div>
+              <div className="pt-3 border-t border-white/15 text-xs font-mono text-[#F5C15C] space-y-1">
+                <div>chashmaihayottj@gmail.com</div>
+                <div>+992 92 825 32 66</div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 7. FAQ & URGENT ASSISTANCE */}
-        <section className="py-16 lg:py-24 bg-white border-b border-slate-200">
+        {/* 9. FAQ & URGENT ASSISTANCE */}
+        <section className="py-16 lg:py-24 bg-white border-b border-stone-200/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10">
             <div className="lg:col-span-5 space-y-5">
-              <p className="text-xs font-semibold tracking-wider text-teal-800">{t.faq.eyebrow}</p>
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">{t.faq.title}</h2>
+              <p className="text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                {t.faq.eyebrow}
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold font-editorial text-stone-900">
+                {t.faq.title}
+              </h2>
 
-              <div className="bg-teal-900 text-white rounded-2xl p-6 space-y-4">
+              <div className="bg-tajik-emerald text-white rounded-2xl p-6 space-y-4">
                 <h3 className="text-lg font-bold font-editorial">{t.faq.urgentTitle}</h3>
-                <p className="text-sm text-teal-100 leading-relaxed">{t.faq.urgentDesc}</p>
+                <p className="text-sm text-stone-200 leading-relaxed">{t.faq.urgentDesc}</p>
                 <div className="space-y-1.5 font-mono text-sm tabular-nums">
                   <div>
                     <a href="tel:+992928253266" className="hover:underline">
@@ -1252,7 +1449,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setChatOpen(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-stone-950 bg-[#F5C15C] hover:bg-[#e5b04a] rounded-xl transition-colors cursor-pointer"
                 >
                   <MessageSquare className="w-4 h-4" />
                   <span>{t.assistant.buttonLabel}</span>
@@ -1260,7 +1457,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="lg:col-span-7 divide-y divide-slate-200 border-y border-slate-200">
+            <div className="lg:col-span-7 divide-y divide-stone-200 border-y border-stone-200">
               {FAQ_ITEMS.map((item) => {
                 const isOpen = openFaqId === item.id;
                 return (
@@ -1271,17 +1468,17 @@ export default function App() {
                       className="w-full flex items-center justify-between gap-4 text-left py-1 cursor-pointer"
                       aria-expanded={isOpen}
                     >
-                      <span className="text-sm sm:text-base font-semibold text-slate-900">
+                      <span className="text-sm sm:text-base font-semibold text-stone-900">
                         {item.question[lang]}
                       </span>
                       <ChevronDown
-                        className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                        className={`w-4 h-4 text-stone-500 shrink-0 transition-transform ${
                           isOpen ? 'rotate-180' : ''
                         }`}
                       />
                     </button>
                     {isOpen && (
-                      <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
+                      <p className="mt-2.5 text-sm text-stone-600 leading-relaxed">
                         {item.answer[lang]}
                       </p>
                     )}
@@ -1292,39 +1489,39 @@ export default function App() {
           </div>
         </section>
 
-        {/* 8. CONTACTS & FEEDBACK / ANONYMOUS PSEA REPORTING */}
-        <section id="contacts" className="py-16 lg:py-24 bg-slate-50">
+        {/* 10. CONTACTS & FEEDBACK / ANONYMOUS PSEA REPORTING */}
+        <section id="contacts" className="py-16 lg:py-24 bg-[#FAF7F2]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10">
             {/* Contact Info Column */}
             <div className="lg:col-span-5 space-y-6">
               <div className="space-y-2">
-                <p className="text-xs font-semibold tracking-wider text-teal-800">
+                <p className="text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
                   {t.contacts.eyebrow}
                 </p>
-                <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
+                <h2 className="text-2xl sm:text-3xl font-bold font-editorial text-stone-900">
                   {t.contacts.title}
                 </h2>
-                <p className="text-sm text-slate-600 leading-relaxed">{t.contacts.subtitle}</p>
+                <p className="text-sm text-stone-600 leading-relaxed">{t.contacts.subtitle}</p>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5 text-sm">
+              <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-5 text-sm">
                 <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-teal-700 mt-1 shrink-0" />
+                  <MapPin className="w-4 h-4 text-[#0D5C54] mt-1 shrink-0" />
                   <div>
-                    <div className="text-xs font-semibold text-slate-500 mb-0.5">
+                    <div className="text-xs font-semibold text-stone-500 mb-0.5">
                       {t.contacts.addressLabel}
                     </div>
-                    <div className="text-slate-900 font-medium">{t.contacts.addressValue}</div>
+                    <div className="text-stone-900 font-medium">{t.contacts.addressValue}</div>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <Phone className="w-4 h-4 text-teal-700 mt-1 shrink-0" />
+                  <Phone className="w-4 h-4 text-[#0D5C54] mt-1 shrink-0" />
                   <div>
-                    <div className="text-xs font-semibold text-slate-500 mb-0.5">
+                    <div className="text-xs font-semibold text-stone-500 mb-0.5">
                       {t.contacts.phoneLabel}
                     </div>
-                    <div className="space-y-1 font-mono text-slate-900 tabular-nums">
+                    <div className="space-y-1 font-mono text-stone-900 tabular-nums">
                       <div>+992 92 825 32 66</div>
                       <div>+992 92 117 99 91</div>
                     </div>
@@ -1332,12 +1529,15 @@ export default function App() {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <Mail className="w-4 h-4 text-teal-700 mt-1 shrink-0" />
+                  <Mail className="w-4 h-4 text-[#0D5C54] mt-1 shrink-0" />
                   <div>
-                    <div className="text-xs font-semibold text-slate-500 mb-0.5">
+                    <div className="text-xs font-semibold text-stone-500 mb-0.5">
                       {t.contacts.emailLabel}
                     </div>
-                    <div className="space-y-1 text-slate-900 break-all">
+                    <div className="space-y-1 text-stone-900 break-all">
+                      <div className="font-semibold text-[#0D5C54]">
+                        chashmaihayottj@gmail.com (PSEA)
+                      </div>
                       <div>ngo.chashmaihayot.tj@gmail.com</div>
                       <div>rboboeva@gmail.com</div>
                       <div>marhabohon72@mail.ru</div>
@@ -1345,38 +1545,38 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 text-xs text-slate-600 space-y-1">
-                  <div className="font-semibold text-slate-900">{t.contacts.hoursLabel}</div>
+                <div className="pt-4 border-t border-stone-100 text-xs text-stone-600 space-y-1">
+                  <div className="font-semibold text-stone-900">{t.contacts.hoursLabel}</div>
                   <div>{t.contacts.hoursValue}</div>
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-2">
-                <h3 className="text-sm font-bold text-slate-900">{t.contacts.statusTitle}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">{t.contacts.statusText}</p>
+              <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-2">
+                <h3 className="text-sm font-bold text-stone-900">{t.contacts.statusTitle}</h3>
+                <p className="text-xs text-stone-600 leading-relaxed">{t.contacts.statusText}</p>
               </div>
             </div>
 
             {/* Interactive Feedback / Anonymous Form */}
             <div className="lg:col-span-7">
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+              <div className="bg-white border border-stone-200 rounded-2xl p-6 sm:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-stone-200">
                   <div>
-                    <h3 className="text-xl font-bold text-slate-900 font-editorial">
+                    <h3 className="text-xl font-bold text-stone-900 font-editorial">
                       {t.contacts.formTitle}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">{t.contacts.formSubtitle}</p>
+                    <p className="text-xs text-stone-500 mt-0.5">{t.contacts.formSubtitle}</p>
                   </div>
 
                   {/* Firebase Google Sign-In Status */}
                   {user ? (
-                    <div className="flex items-center gap-2 text-xs text-slate-600">
-                      <UserCheck className="w-4 h-4 text-teal-700" />
+                    <div className="flex items-center gap-2 text-xs text-stone-600">
+                      <UserCheck className="w-4 h-4 text-[#0D5C54]" />
                       <span className="truncate max-w-[160px]">{user.email}</span>
                       <button
                         type="button"
                         onClick={() => void signOutUser()}
-                        className="underline text-slate-500 hover:text-slate-900 cursor-pointer"
+                        className="underline text-stone-500 hover:text-stone-900 cursor-pointer"
                       >
                         {t.admin.googleSignOut}
                       </button>
@@ -1385,7 +1585,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => void signInWithGoogle()}
-                      className="text-xs font-semibold text-teal-800 hover:text-teal-950 underline text-left cursor-pointer"
+                      className="text-xs font-semibold text-[#0D5C54] hover:text-[#083D38] underline text-left cursor-pointer"
                     >
                       {t.contacts.signInPrompt}
                     </button>
@@ -1393,7 +1593,7 @@ export default function App() {
                 </div>
 
                 {/* Mode Switcher */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-[#F3EDE2] rounded-xl">
                   {(
                     [
                       ['contact', t.contacts.modeContact],
@@ -1408,9 +1608,9 @@ export default function App() {
                       className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                         feedbackMode === mode
                           ? mode === 'anonymous_report'
-                            ? 'bg-teal-800 text-white shadow-xs'
-                            : 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-[#0D5C54] text-white shadow-xs'
+                            : 'bg-white text-stone-900 shadow-xs'
+                          : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
                       {label}
@@ -1419,17 +1619,102 @@ export default function App() {
                 </div>
 
                 {feedbackMode === 'anonymous_report' && (
-                  <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex items-start gap-3">
-                    <ShieldCheck className="w-4 h-4 text-teal-800 mt-0.5 shrink-0" />
-                    <p className="leading-relaxed">{t.contacts.anonymousNote}</p>
+                  <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 text-xs text-stone-800 space-y-2">
+                    <div className="flex items-start gap-2.5">
+                      <ShieldCheck className="w-4 h-4 text-[#0D5C54] mt-0.5 shrink-0" />
+                      <p className="leading-relaxed font-medium">{t.whistleblowing.zeroToleranceNotice}</p>
+                    </div>
+                    <p className="text-[11px] text-stone-600 pl-6">
+                      {t.whistleblowing.officersNotice}
+                    </p>
                   </div>
                 )}
 
                 <form onSubmit={handleFeedbackSubmit} className="space-y-4">
-                  {feedbackMode !== 'anonymous_report' && (
+                  {feedbackMode === 'anonymous_report' ? (
+                    <div className="space-y-4">
+                      <div>
+                        <div className="text-xs font-semibold text-stone-700 mb-1.5">
+                          {t.whistleblowing.roleLabel}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setFbReporterRole('victim')}
+                            className={`flex items-center gap-2.5 p-3 rounded-xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                              fbReporterRole === 'victim'
+                                ? 'bg-[#0D5C54]/10 border-[#0D5C54] text-[#0D5C54]'
+                                : 'bg-white border-stone-300 text-stone-700 hover:border-stone-400'
+                            }`}
+                          >
+                            <span
+                              className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                fbReporterRole === 'victim'
+                                  ? 'bg-[#0D5C54] border-[#0D5C54] text-white'
+                                  : 'border-stone-400'
+                              }`}
+                            >
+                              {fbReporterRole === 'victim' && <Check className="w-3 h-3" />}
+                            </span>
+                            <span>{t.whistleblowing.roleVictim}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setFbReporterRole('witness')}
+                            className={`flex items-center gap-2.5 p-3 rounded-xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                              fbReporterRole === 'witness'
+                                ? 'bg-[#0D5C54]/10 border-[#0D5C54] text-[#0D5C54]'
+                                : 'bg-white border-stone-300 text-stone-700 hover:border-stone-400'
+                            }`}
+                          >
+                            <span
+                              className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                fbReporterRole === 'witness'
+                                  ? 'bg-[#0D5C54] border-[#0D5C54] text-white'
+                                  : 'border-stone-400'
+                              }`}
+                            >
+                              {fbReporterRole === 'witness' && <Check className="w-3 h-3" />}
+                            </span>
+                            <span>{t.whistleblowing.roleWitness}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-semibold text-stone-700 mb-1">
+                            {t.contacts.phoneInputLabel}
+                          </label>
+                          <input
+                            type="tel"
+                            value={fbPhone}
+                            onChange={(e) => setFbPhone(e.target.value)}
+                            placeholder="+992..."
+                            maxLength={40}
+                            className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:border-[#0D5C54]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-stone-700 mb-1">
+                            {t.contacts.emailInputLabel}
+                          </label>
+                          <input
+                            type="email"
+                            value={fbEmail}
+                            onChange={(e) => setFbEmail(e.target.value)}
+                            placeholder="example@mail.com"
+                            maxLength={160}
+                            className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:border-[#0D5C54]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-semibold text-stone-700 mb-1">
                           {t.contacts.nameLabel} *
                         </label>
                         <input
@@ -1438,11 +1723,11 @@ export default function App() {
                           value={fbName}
                           onChange={(e) => setFbName(e.target.value)}
                           maxLength={120}
-                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                          className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:border-[#0D5C54]"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-semibold text-stone-700 mb-1">
                           {t.contacts.phoneInputLabel}
                         </label>
                         <input
@@ -1451,11 +1736,11 @@ export default function App() {
                           onChange={(e) => setFbPhone(e.target.value)}
                           placeholder="+992..."
                           maxLength={40}
-                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                          className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:border-[#0D5C54]"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-semibold text-stone-700 mb-1">
                           {t.contacts.emailInputLabel}
                         </label>
                         <input
@@ -1464,20 +1749,20 @@ export default function App() {
                           onChange={(e) => setFbEmail(e.target.value)}
                           placeholder="example@mail.com"
                           maxLength={160}
-                          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                          className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:border-[#0D5C54]"
                         />
                       </div>
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">
                       {t.contacts.topicLabel}
                     </label>
                     <select
                       value={fbTopic}
                       onChange={(e) => setFbTopic(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-teal-700"
+                      className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl bg-white focus:outline-none focus:border-[#0D5C54]"
                     >
                       {t.contacts.topics.map((topic) => (
                         <option key={topic} value={topic}>
@@ -1488,7 +1773,7 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">
                       {t.contacts.messageLabel} *
                     </label>
                     <textarea
@@ -1498,7 +1783,7 @@ export default function App() {
                       maxLength={4000}
                       value={fbMessage}
                       onChange={(e) => setFbMessage(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                      className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:border-[#0D5C54]"
                     />
                   </div>
 
@@ -1514,11 +1799,11 @@ export default function App() {
                   )}
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
-                    <p className="text-xs text-slate-500">{t.contacts.consentNote}</p>
+                    <p className="text-xs text-stone-500">{t.contacts.consentNote}</p>
                     <button
                       type="submit"
                       disabled={fbSubmitting}
-                      className="px-6 py-3 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-6 py-3 text-sm font-semibold text-white bg-[#C48422] hover:bg-[#A86F1A] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {fbSubmitting ? t.contacts.submittingBtn : t.contacts.submitBtn}
                     </button>
@@ -1530,14 +1815,15 @@ export default function App() {
         </section>
       </main>
 
-      {/* 9. FOOTER */}
-      <footer className="bg-slate-900 text-slate-300 py-14 border-t border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+      {/* 11. FOOTER */}
+      <footer className="bg-[#121C1A] text-stone-300 border-t border-[#1F312D]">
+        <SuzaniRibbon variant="dark" />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 space-y-10">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="space-y-3">
               <div className="text-lg font-bold text-white font-editorial">{t.brandName}</div>
-              <p className="text-xs leading-relaxed text-slate-400">{t.footer.tagline}</p>
-              <p className="text-xs font-mono text-slate-400">Рег. № 004-2075 «А»</p>
+              <p className="text-xs leading-relaxed text-stone-400">{t.footer.tagline}</p>
+              <p className="text-xs font-mono text-stone-400">Рег. № 004-2075 «А»</p>
             </div>
 
             <div className="space-y-3">
@@ -1573,7 +1859,7 @@ export default function App() {
 
             <div className="space-y-3">
               <div className="text-xs font-semibold text-white">{t.footer.directionsTitle}</div>
-              <ul className="space-y-2 text-xs text-slate-400">
+              <ul className="space-y-2 text-xs text-stone-400">
                 {WORK_DIRECTIONS.slice(0, 5).map((dir) => (
                   <li key={dir.id}>{dir.title[lang]}</li>
                 ))}
@@ -1601,13 +1887,14 @@ export default function App() {
                     {t.footer.terms}
                   </button>
                 </li>
-                <li className="pt-2 font-mono text-slate-400 tabular-nums">+992 92 825 32 66</li>
-                <li className="text-slate-400">ngo.chashmaihayot.tj@gmail.com</li>
+                <li className="pt-2 font-mono text-stone-400 tabular-nums">+992 92 825 32 66</li>
+                <li className="text-stone-400">chashmaihayottj@gmail.com</li>
+                <li className="text-stone-400">ngo.chashmaihayot.tj@gmail.com</li>
               </ul>
             </div>
           </div>
 
-          <div className="pt-6 border-t border-slate-800 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+          <div className="pt-6 border-t border-white/10 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-stone-400">
             <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
               <span>{t.footer.copyright}</span>
               <button
@@ -1630,14 +1917,14 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <span className="text-slate-500">{t.a11y.footerLabel}</span>
+              <span className="text-stone-500">{t.a11y.footerLabel}</span>
               <button
                 type="button"
                 onClick={() => setHighContrast((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
                   highContrast
-                    ? 'bg-teal-700 text-white border-teal-600'
-                    : 'border-slate-700 text-slate-300 hover:text-white'
+                    ? 'bg-[#0D5C54] text-white border-[#0D5C54]'
+                    : 'border-stone-700 text-stone-300 hover:text-white'
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -1648,8 +1935,8 @@ export default function App() {
                 onClick={() => setDataSaver((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
                   dataSaver
-                    ? 'bg-teal-700 text-white border-teal-600'
-                    : 'border-slate-700 text-slate-300 hover:text-white'
+                    ? 'bg-[#0D5C54] text-white border-[#0D5C54]'
+                    : 'border-stone-700 text-stone-300 hover:text-white'
                 }`}
               >
                 <WifiOff className="w-3.5 h-3.5" />
@@ -1658,7 +1945,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAdminOpen(true)}
-                className="text-xs text-slate-300 hover:text-white underline underline-offset-4 transition-colors cursor-pointer ml-2"
+                className="text-xs text-stone-300 hover:text-white underline underline-offset-4 transition-colors cursor-pointer ml-2"
               >
                 {t.footer.editorBtn}
               </button>
@@ -1697,10 +1984,25 @@ export default function App() {
         lang={lang}
         onClose={() => setSelectedTeamMember(null)}
       />
+      <CertificateViewerModal
+        certificate={selectedCertificate}
+        lang={lang}
+        onClose={() => setSelectedCertificate(null)}
+      />
       <ConfidentialReportModal
         open={whistleblowingOpen}
         t={t}
         onClose={() => setWhistleblowingOpen(false)}
+        onOpenLeaflet={() => {
+          setWhistleblowingOpen(false);
+          setPseaLeafletOpen(true);
+        }}
+      />
+      <PseaLeafletModal
+        open={pseaLeafletOpen}
+        lang={lang}
+        t={t}
+        onClose={() => setPseaLeafletOpen(false)}
       />
       <PartnerSupportModal
         open={partnerModalOpen}

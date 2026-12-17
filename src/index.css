@@ -9,8 +9,8 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #0f172a;
-    background-color: #f8fafc;
+    color: #1c1917;
+    background-color: #faf7f2;
   }
 
   h1, h2, .font-editorial {
@@ -21,6 +21,23 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Warm Tajik Heritage Surface Tokens */
+.bg-tajik-ivory {
+  background-color: #faf7f2;
+}
+
+.bg-tajik-sand {
+  background-color: #f3ede2;
+}
+
+.bg-tajik-emerald {
+  background-color: #0b4a43;
+}
+
+.bg-tajik-emerald-deep {
+  background-color: #073530;
 }
 
 /* Accessibility Mode: High Contrast + Larger Legible Typography (WCAG 2.1 AA/AAA) */
@@ -116,3 +133,21 @@ html.data-saver *::after {
   animation-play-state: paused;
 }
 
+/* Print Styles for Official PSEA Leaflet & Policy Documents */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    position: static !important;
+    box-shadow: none !important;
+    border: 1px solid #d6cebe !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}

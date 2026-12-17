@@ -1,15 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, Copy, Cpu, Download, Printer, ShieldCheck, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Check,
+  Copy,
+  Cpu,
+  Download,
+  ExternalLink,
+  Mail,
+  MapPin,
+  Phone,
+  Printer,
+  RotateCw,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import type { Translations } from '../data/translations';
 import { submitFeedback } from '../services/storageService';
 import type {
   AnnualReportItem,
+  CertificateItem,
   Language,
   NewsArticle,
   PolicyDocument,
   ProjectItem,
 } from '../types';
 import { ResilientImage } from './ResilientImage';
+import { SuzaniRibbon } from './TajikMotifs';
 
 export function downloadAnnualReportSummary(report: AnnualReportItem, lang: Language): void {
   const lines = [
@@ -420,12 +436,15 @@ export function ConfidentialReportModal({
   open,
   t,
   onClose,
+  onOpenLeaflet,
 }: {
   open: boolean;
   t: Translations;
   onClose: () => void;
+  onOpenLeaflet?: () => void;
 }) {
   const [category, setCategory] = useState(t.whistleblowing.categories[0]);
+  const [reporterRole, setReporterRole] = useState<'victim' | 'witness'>('victim');
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [contactInfo, setContactInfo] = useState('');
   const [message, setMessage] = useState('');
@@ -435,19 +454,24 @@ export function ConfidentialReportModal({
 
   if (!open) return null;
 
+  const roleLabelText =
+    reporterRole === 'victim' ? t.whistleblowing.roleVictim : t.whistleblowing.roleWitness;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    const trimmedContact = contactInfo.trim();
+    const keepAnonymous = isAnonymous && !trimmedContact;
     try {
       await submitFeedback({
         type: 'anonymous_report',
-        name: isAnonymous ? 'Анонимно' : contactInfo || 'Конфиденциальный заявитель',
-        email: '',
-        phone: isAnonymous ? '' : contactInfo.slice(0, 40),
-        topic: category,
-        message,
-        isAnonymous,
+        name: isAnonymous ? 'Анонимно' : trimmedContact || 'Конфиденциальный заявитель',
+        email: trimmedContact.includes('@') ? trimmedContact.slice(0, 120) : '',
+        phone: !trimmedContact.includes('@') ? trimmedContact.slice(0, 40) : '',
+        topic: `${category} · ${roleLabelText}`,
+        message: `[${t.whistleblowing.roleLabel}: ${roleLabelText}]\n${message.trim()}`,
+        isAnonymous: keepAnonymous,
       });
       setSubmitted(true);
       setMessage('');
@@ -467,90 +491,147 @@ export function ConfidentialReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-stone-950/65 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t.whistleblowing.modalTitle}
       onClick={resetAndClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-5"
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 font-editorial">
-                {t.whistleblowing.modalTitle}
-              </h3>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                {t.whistleblowing.modalSubtitle}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={resetAndClose}
-            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        <SuzaniRibbon />
 
-        {submitted ? (
-          <div className="p-5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
-            <div className="text-sm font-bold text-emerald-950">
-              {t.whistleblowing.successTitle}
+        <div className="p-6 sm:p-8 space-y-5">
+          <div className="flex items-start justify-between gap-4 pb-4 border-b border-stone-200">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#0D5C54]/10 text-[#0D5C54] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold text-stone-900 font-editorial">
+                  {t.whistleblowing.modalTitle}
+                </h3>
+                <p className="text-xs text-stone-600 mt-1 leading-relaxed">
+                  {t.whistleblowing.modalSubtitle}
+                </p>
+              </div>
             </div>
-            <p className="text-xs sm:text-sm text-emerald-900 leading-relaxed">
-              {t.whistleblowing.successBody}
-            </p>
             <button
               type="button"
               onClick={resetAndClose}
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-800 hover:bg-teal-900 rounded-lg cursor-pointer"
+              className="p-2 rounded-lg text-stone-500 hover:bg-stone-100 cursor-pointer shrink-0"
+              aria-label="Close"
             >
-              OK
+              <X className="w-5 h-5" />
             </button>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                {t.whistleblowing.categoryLabel}
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-teal-700"
+
+          <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 text-xs text-stone-700 leading-relaxed space-y-2">
+            <p className="font-medium text-stone-900">{t.whistleblowing.zeroToleranceNotice}</p>
+            <p className="text-[11px] text-stone-600">{t.whistleblowing.officersNotice}</p>
+          </div>
+
+          {submitted ? (
+            <div className="p-5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
+              <div className="text-sm font-bold text-emerald-950">
+                {t.whistleblowing.successTitle}
+              </div>
+              <p className="text-xs sm:text-sm text-emerald-900 leading-relaxed">
+                {t.whistleblowing.successBody}
+              </p>
+              <button
+                type="button"
+                onClick={resetAndClose}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0D5C54] hover:bg-[#094740] rounded-lg cursor-pointer"
               >
-                {t.whistleblowing.categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+                OK
+              </button>
             </div>
-
-            <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isAnonymous}
-                onChange={(e) => setIsAnonymous(e.target.checked)}
-                className="mt-0.5 w-4 h-4 accent-teal-700"
-              />
-              <span className="text-xs font-medium text-slate-800 leading-relaxed">
-                {t.whistleblowing.anonymousToggle}
-              </span>
-            </label>
-
-            {!isAnonymous && (
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                  {t.whistleblowing.categoryLabel}
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl bg-white focus:outline-none focus:border-[#0D5C54]"
+                >
+                  {t.whistleblowing.categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Complainant Status Radio Selector (Пострадавший / Свидетель) */}
+              <div>
+                <div className="text-xs font-semibold text-stone-700 mb-1.5">
+                  {t.whistleblowing.roleLabel}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setReporterRole('victim')}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                      reporterRole === 'victim'
+                        ? 'bg-[#0D5C54]/10 border-[#0D5C54] text-[#0D5C54]'
+                        : 'bg-white border-stone-300 text-stone-700 hover:border-stone-400'
+                    }`}
+                  >
+                    <span
+                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                        reporterRole === 'victim'
+                          ? 'bg-[#0D5C54] border-[#0D5C54] text-white'
+                          : 'border-stone-400'
+                      }`}
+                    >
+                      {reporterRole === 'victim' && <Check className="w-3 h-3" />}
+                    </span>
+                    <span>{t.whistleblowing.roleVictim}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setReporterRole('witness')}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                      reporterRole === 'witness'
+                        ? 'bg-[#0D5C54]/10 border-[#0D5C54] text-[#0D5C54]'
+                        : 'bg-white border-stone-300 text-stone-700 hover:border-stone-400'
+                    }`}
+                  >
+                    <span
+                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                        reporterRole === 'witness'
+                          ? 'bg-[#0D5C54] border-[#0D5C54] text-white'
+                          : 'border-stone-400'
+                      }`}
+                    >
+                      {reporterRole === 'witness' && <Check className="w-3 h-3" />}
+                    </span>
+                    <span>{t.whistleblowing.roleWitness}</span>
+                  </button>
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isAnonymous}
+                  onChange={(e) => setIsAnonymous(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#0D5C54]"
+                />
+                <span className="text-xs font-medium text-stone-800 leading-relaxed">
+                  {t.whistleblowing.anonymousToggle}
+                </span>
+              </label>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
                   {t.whistleblowing.optionalContact}
                 </label>
                 <input
@@ -559,50 +640,65 @@ export function ConfidentialReportModal({
                   onChange={(e) => setContactInfo(e.target.value)}
                   placeholder="+992... / email"
                   maxLength={100}
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
+                  className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:border-[#0D5C54]"
                 />
               </div>
-            )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {t.contacts.messageLabel} *
-              </label>
-              <textarea
-                rows={4}
-                required
-                minLength={5}
-                maxLength={4000}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-700"
-              />
-            </div>
-
-            {error && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
-                {error}
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  {t.contacts.messageLabel} *
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  minLength={5}
+                  maxLength={4000}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:border-[#0D5C54]"
+                />
               </div>
-            )}
 
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={resetAndClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-              >
-                {t.admin.cancelBtn}
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-5 py-2.5 text-xs font-semibold text-white bg-teal-800 hover:bg-teal-900 disabled:opacity-50 rounded-xl cursor-pointer"
-              >
-                {submitting ? t.contacts.submittingBtn : t.whistleblowing.submitBtn}
-              </button>
-            </div>
-          </form>
-        )}
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-stone-100">
+                <div className="flex flex-wrap items-center gap-3">
+                  {onOpenLeaflet && (
+                    <button
+                      type="button"
+                      onClick={onOpenLeaflet}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D5C54] hover:text-[#9E2A2B] transition-colors cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>{t.whistleblowing.leafletBtn}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5 ml-auto">
+                  <button
+                    type="button"
+                    onClick={resetAndClose}
+                    className="px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 rounded-lg cursor-pointer"
+                  >
+                    {t.admin.cancelBtn}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-5 py-2.5 text-xs font-semibold text-white bg-[#0D5C54] hover:bg-[#094740] disabled:opacity-50 rounded-xl cursor-pointer"
+                  >
+                    {submitting ? t.contacts.submittingBtn : t.whistleblowing.submitBtn}
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1093,4 +1189,369 @@ export function ArchitectModal({
     </div>
   );
 }
+
+export function OrientedCertificateImage({
+  src,
+  alt,
+  rotation = 0,
+  className = '',
+}: {
+  src: string;
+  alt: string;
+  rotation?: 0 | 90 | 180 | 270;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const isQuarterTurn = rotation === 90 || rotation === 270;
+
+  if (failed) {
+    return (
+      <div className={`flex items-center justify-center bg-stone-100 text-stone-500 text-xs ${className}`}>
+        {alt}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative overflow-hidden bg-stone-100 flex items-center justify-center ${className}`}
+      style={{ containerType: 'size' }}
+    >
+      <img
+        src={src}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        style={
+          isQuarterTurn
+            ? {
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                width: '100cqh',
+                height: '100cqw',
+                maxWidth: 'none',
+                objectFit: 'contain',
+                transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+              }
+            : {
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+                transform: `rotate(${rotation}deg)`,
+              }
+        }
+      />
+    </div>
+  );
+}
+
+export function CertificateViewerModal({
+  certificate,
+  lang,
+  onClose,
+}: {
+  certificate: CertificateItem | null;
+  lang: Language;
+  onClose: () => void;
+}) {
+  const [extraTurn, setExtraTurn] = useState<number>(0);
+
+  useEffect(() => {
+    setExtraTurn(0);
+  }, [certificate?.id]);
+
+  useEffect(() => {
+    if (!certificate) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [certificate, onClose]);
+
+  if (!certificate) return null;
+
+  const effectiveRotation = (((certificate.rotation + extraTurn) % 360) as 0 | 90 | 180 | 270);
+  const rotateLabel =
+    lang === 'tj' ? 'Гардонидан 90°' : lang === 'en' ? 'Rotate 90°' : 'Повернуть 90°';
+  const originalLabel =
+    lang === 'tj'
+      ? 'Кушодан дар равзанаи алоҳида'
+      : lang === 'en'
+        ? 'Open full image'
+        : 'Открыть оригинал';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={certificate.title[lang]}
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <SuzaniRibbon />
+        <div className="p-5 sm:p-7 space-y-5">
+          <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#0D5C54]">
+                <span className="font-bold">{certificate.year}</span>
+                <span>·</span>
+                <span>{certificate.issuer[lang]}</span>
+              </div>
+              <h3 className="text-xl sm:text-2xl font-bold text-stone-900 font-editorial leading-snug">
+                {certificate.title[lang]}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-lg text-stone-500 hover:bg-stone-100 cursor-pointer shrink-0"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <OrientedCertificateImage
+            src={certificate.imageUrl}
+            alt={certificate.title[lang]}
+            rotation={effectiveRotation}
+            className="w-full aspect-[4/3] rounded-xl border border-stone-200"
+          />
+
+          <p className="text-sm text-stone-700 leading-relaxed">
+            {certificate.description[lang]}
+          </p>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-stone-100">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setExtraTurn((prev) => (prev + 90) % 360)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-lg cursor-pointer"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>{rotateLabel}</span>
+              </button>
+              <a
+                href={certificate.imageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0D5C54] bg-[#0D5C54]/10 hover:bg-[#0D5C54]/15 rounded-lg"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>{originalLabel}</span>
+              </a>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#0D5C54] hover:bg-[#094740] rounded-lg cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PseaLeafletModal({
+  open,
+  lang,
+  t,
+  onClose,
+}: {
+  open: boolean;
+  lang: Language;
+  t: Translations;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const copy =
+    lang === 'en'
+      ? {
+          headerTitle:
+            'Report of Sexual Harassment or Sexual Exploitation and Abuse (PSEA)',
+          badge: 'Official Printable Leaflet · PO Chashmai Hayot',
+          statement:
+            '“Safeguarding our staff and everyone who interacts with PO Chashmai Hayot is our foremost obligation and responsibility. Under the PO Chashmai Hayot Code of Conduct and Human Resources Policy, all staff are strictly prohibited from engaging in sexual exploitation, abuse, harassment, and all forms of violence.”',
+          instruction:
+            'Please use this official form to report any suspected sexual harassment, exploitation, or abuse. All reports are treated with strict confidentiality and protection against retaliation.',
+          channelsHeading: 'Direct Confidential Channels',
+          nameLine: 'Your Name: (optional — leave blank if anonymous) ____________________________',
+          contactLine: 'Contact Details (optional): _____________________________________________',
+          detailsLabel: 'Description of incident, location, date, or persons involved:',
+          dropboxTitle: 'Physical Complaint Box & Responsible PSEA Officers',
+          dropboxBody:
+            'You may submit this completed leaflet directly to the confidential complaint box at: Khujand, 120 Firdousi St., 2nd floor, or hand it in person to designated PSEA officers: Khomidova Manzura or Boboeva Rafoat.',
+          printBtn: 'Print / Save PDF Leaflet',
+        }
+      : lang === 'tj'
+        ? {
+            headerTitle:
+              'Хабар дар бораи озори ҷинсӣ ё истисмор ва сӯиистифодаи ҷинсӣ (ПСЭН)',
+            badge: 'Варақаи расмии чопӣ · ТҶ «Чашмаи Ҳаёт»',
+            statement:
+              '«Ҳифзи кормандон ва шахсоне, ки бо ТҶ «Чашмаи Ҳаёт» ҳамкорӣ мекунанд, уҳдадорӣ ва масъулияти аввалиндараҷаи мост. Тибқи Кодекси рафтор ва Сиёсати кадрии ТҶ «Чашмаи Ҳаёт», ба ҳамаи кормандон истисмор, сӯиистифода, озори ҷинсӣ ва ҳама шаклҳои зӯроварӣ қатъиян манъ аст.»',
+            instruction:
+              'Лутфан аз ин варақа барои хабар додан дар бораи ҳолатҳои эҳтимолии озор ё истисмори ҷинсӣ истифода баред. Тамоми муроҷиатҳо махфӣ баррасӣ мешаванд.',
+            channelsHeading: 'Каналҳои расмии тамос',
+            nameLine: 'Номи шумо: (метавонед зикр накунед) _____________________________________',
+            contactLine: 'Маълумоти тамос (ихтиёрӣ): __________________________________________',
+            detailsLabel: 'Мазмуни ҳодиса, макон, сана ё шахсони дахлдор:',
+            dropboxTitle: 'Қуттии махфии шикоятҳо ва шахсони масъули ПСЭН',
+            dropboxBody:
+              'Шумо метавонед ин варақаро ба қуттии шикоятҳо дар суроғаи ш. Хуҷанд, кӯч. Фирдавсӣ 120, ошёнаи 2 гузоред ё ба шахсони масъул — Хомидова Манзура ва Бобоева Рафоат — супоред.',
+            printBtn: 'Чоп / Захира ба сифати PDF',
+          }
+        : {
+            headerTitle:
+              'Сообщение о сексуальных домогательствах или сексуальной эксплуатации и надругательстве (ПСЭН)',
+            badge: 'Официальная печатная листовка · ОО «Чашмаи Ҳаёт»',
+            statement:
+              '«Защита сотрудников и людей, с которыми взаимодействует ОО «Чашмаи хаёт», является нашей первоочередной обязанностью и ответственностью. В соответствии с Кодексом поведения ОО «Чашмаи хаёт» и Кадровой политикой, сотрудникам запрещено заниматься сексуальной эксплуатацией, надругательствами, домогательствами и всеми формами насилия.»',
+            instruction:
+              'Пожалуйста, используйте данную форму, чтобы сообщить о любых случаях или подозрениях сексуальных домогательств, эксплуатации или насилия. Каждое обращение рассматривается конфиденциально.',
+            channelsHeading: 'Прямые защищённые каналы связи',
+            nameLine: 'Ваше имя: (можете не указывать) ___________________________________________',
+            contactLine: 'Контакты для обратной связи (необязательно): ______________________________',
+            detailsLabel: 'Описание ситуации (дата, место, обстоятельства):',
+            dropboxTitle: 'Физический ящик для жалоб и уполномоченные лица',
+            dropboxBody:
+              'Заполненную листовку можно опустить в специальный ящик по адресу: г. Худжанд, ул. Фирдавси 120, 2 этаж, либо передать лично ответственным сотрудникам по вопросам ПСЭН: Хомидовой Манзуре или Бобоевой Рафоат.',
+            printBtn: 'Распечатать / Сохранить в PDF',
+          };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={copy.headerTitle}
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto border border-stone-200 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="no-print sticky top-0 z-10 bg-[#FAF7F2]/95 backdrop-blur-xs border-b border-stone-200 px-6 py-3.5 flex items-center justify-between gap-3">
+          <div className="text-xs font-semibold text-stone-700">{copy.badge}</div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0D5C54] hover:bg-[#094740] rounded-lg cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>{copy.printBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-lg text-stone-500 hover:bg-stone-200/70 cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="print-sheet bg-white">
+          <SuzaniRibbon />
+          <div className="p-6 sm:p-10 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-stone-200">
+              <div>
+                <div className="text-xs font-semibold tracking-wider uppercase text-[#0D5C54]">
+                  ОО «Чашмаи Ҳаёт» · PO Chashmai Hayot
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold font-editorial text-stone-900 mt-1 leading-snug">
+                  {copy.headerTitle}
+                </h2>
+              </div>
+              <div className="px-3 py-1.5 rounded-lg bg-[#9E2A2B]/10 border border-[#9E2A2B]/25 text-xs font-bold text-[#9E2A2B]">
+                ZERO TOLERANCE · PSEA
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 rounded-xl bg-[#FAF7F2] border border-stone-200 space-y-2.5">
+              <p className="text-sm font-medium text-stone-900 leading-relaxed">{copy.statement}</p>
+              <p className="text-xs text-stone-600 leading-relaxed">{copy.instruction}</p>
+            </div>
+
+            <div className="space-y-4 border border-stone-300 rounded-xl p-5 bg-white">
+              <div className="text-sm font-medium text-stone-800">{copy.nameLine}</div>
+
+              <div className="flex flex-wrap items-center gap-6 py-1 text-sm font-semibold text-stone-900">
+                <span>{t.whistleblowing.roleLabel}:</span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="inline-block w-4 h-4 border-2 border-stone-700 rounded-xs" />
+                  <span>{t.whistleblowing.roleVictim}</span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="inline-block w-4 h-4 border-2 border-stone-700 rounded-xs" />
+                  <span>{t.whistleblowing.roleWitness}</span>
+                </span>
+              </div>
+
+              <div className="text-sm font-medium text-stone-800">{copy.contactLine}</div>
+
+              <div className="space-y-3 pt-1">
+                <div className="text-xs font-semibold text-stone-600">{copy.detailsLabel}</div>
+                <div className="border-b border-stone-300 h-6" />
+                <div className="border-b border-stone-300 h-6" />
+                <div className="border-b border-stone-300 h-6" />
+                <div className="border-b border-stone-300 h-6" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#0D5C54]">
+                  {copy.channelsHeading}
+                </div>
+                <div className="space-y-1.5 text-sm text-stone-800">
+                  <div className="inline-flex items-center gap-2 font-mono font-semibold">
+                    <Mail className="w-4 h-4 text-[#0D5C54] shrink-0" />
+                    <span>chashmaihayottj@gmail.com</span>
+                  </div>
+                  <div className="flex items-center gap-2 font-mono font-semibold tabular-nums">
+                    <Phone className="w-4 h-4 text-[#0D5C54] shrink-0" />
+                    <span>+992 92 825 32 66</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 space-y-2">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9E2A2B]">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>{copy.dropboxTitle}</span>
+                </div>
+                <p className="text-xs text-stone-700 leading-relaxed">{copy.dropboxBody}</p>
+              </div>
+            </div>
+          </div>
+          <SuzaniRibbon />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 

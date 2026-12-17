@@ -62,8 +62,8 @@ export function PartnersMarquee({ partners, lang, dataSaver }: PartnersMarqueePr
           dataSaver ? 'w-full' : 'w-64 sm:w-72 shrink-0'
         } ${
           isActive
-            ? 'bg-white border-teal-600 ring-2 ring-teal-600/20 -translate-y-1 shadow-md'
-            : 'bg-slate-50/80 border-slate-200/90 hover:bg-white hover:border-teal-600 hover:-translate-y-1.5 hover:shadow-md'
+            ? 'bg-white border-[#0D5C54] ring-2 ring-[#0D5C54]/20 -translate-y-1 shadow-md'
+            : 'bg-[#FAF7F2]/85 border-stone-200/90 hover:bg-white hover:border-[#0D5C54] hover:-translate-y-1.5 hover:shadow-md'
         }`}
       >
         <PartnerLogo
@@ -76,7 +76,7 @@ export function PartnersMarquee({ partners, lang, dataSaver }: PartnersMarqueePr
 
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono font-semibold tracking-wider text-slate-500 group-hover:text-teal-800 transition-colors truncate">
+            <span className="text-[11px] font-mono font-semibold tracking-wider text-stone-500 group-hover:text-[#0D5C54] transition-colors truncate">
               {partner.shortCode}
             </span>
             {hasLink && (
@@ -86,16 +86,16 @@ export function PartnersMarquee({ partners, lang, dataSaver }: PartnersMarqueePr
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 aria-label={`${partnerName} (${partner.websiteUrl})`}
-                className="text-slate-400 hover:text-teal-800 transition-colors p-0.5 shrink-0"
+                className="text-stone-400 hover:text-[#0D5C54] transition-colors p-0.5 shrink-0"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
           </div>
-          <div className="text-xs sm:text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+          <div className="text-xs sm:text-sm font-bold text-stone-900 leading-snug line-clamp-2">
             {partnerName}
           </div>
-          <div className="text-[11px] text-slate-500 truncate">
+          <div className="text-[11px] text-stone-500 truncate">
             {CATEGORY_LABELS[lang][partner.category]}
           </div>
         </div>
@@ -139,7 +139,7 @@ export function PartnersMarquee({ partners, lang, dataSaver }: PartnersMarqueePr
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4 text-xs text-slate-500">
+      <div className="flex items-center justify-between gap-4 text-xs text-stone-500">
         <span>
           {lang === 'tj'
             ? 'Барои дидани тафсилот болои нишон пахш кунед'
@@ -153,7 +153,7 @@ export function PartnersMarquee({ partners, lang, dataSaver }: PartnersMarqueePr
             if (selectedId) setSelectedId(null);
             setManualPaused((prev) => !prev);
           }}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white text-slate-700 hover:text-teal-800 transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-stone-200 bg-[#FAF7F2] hover:bg-white text-stone-700 hover:text-[#0D5C54] transition-colors cursor-pointer shrink-0"
         >
           {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
           <span>{pauseLabel}</span>

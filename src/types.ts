@@ -172,3 +172,21 @@ export interface PartnerItem {
   updatedAt?: unknown;
 }
 
+export interface CertificateItem {
+  id: string;
+  year: string;
+  imageUrl: string;
+  rotation: 0 | 90 | 180 | 270;
+  issuer: Record<Language, string>;
+  title: Record<Language, string>;
+  description: Record<Language, string>;
+}
+
+export interface PseaStandardItem {
+  id: string;
+  number: number;
+  verified: boolean;
+  title: Record<Language, string>;
+  finding: Record<Language, string>;
+}
+

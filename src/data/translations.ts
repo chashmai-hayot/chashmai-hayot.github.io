@@ -193,11 +193,17 @@ export interface Translations {
     title: string;
     subtitle: string;
     ctaButton: string;
+    leafletBtn: string;
     guarantee1: string;
     guarantee2: string;
     guarantee3: string;
     modalTitle: string;
     modalSubtitle: string;
+    zeroToleranceNotice: string;
+    roleLabel: string;
+    roleVictim: string;
+    roleWitness: string;
+    officersNotice: string;
     categoryLabel: string;
     categories: string[];
     anonymousToggle: string;
@@ -205,6 +211,20 @@ export interface Translations {
     submitBtn: string;
     successTitle: string;
     successBody: string;
+  };
+  pseaVerification: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    scoreBadge: string;
+    assessedBy: string;
+    openPdfBtn: string;
+  };
+  certificates: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    inspectBtn: string;
   };
   geography: {
     eyebrow: string;
@@ -464,28 +484,48 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       programsLabel: 'Активных программ',
     },
     whistleblowing: {
-      eyebrow: 'Стандарт защиты и подотчётности (PSEA / CRM)',
-      title: 'Механизм обратной связи и конфиденциальных жалоб',
-      subtitle: 'В соответствии со стандартами ООН, МОМ и ОБСЕ вы можете анонимно сообщить о качестве помощи, нарушении прав бенефициаров или политики PSEA (Защита от сексуальной эксплуатации и насилия).',
-      ctaButton: 'Подать обращение или жалобу (Конфиденциально)',
-      guarantee1: '100% анонимность по желанию заявителя',
-      guarantee2: 'Зашифрованная передача в закрытый реестр комиссии',
-      guarantee3: 'Рассмотрение и ответ в течение 48 часов',
-      modalTitle: 'Конфиденциальное обращение или жалоба (PSEA)',
-      modalSubtitle: 'Все обращения сохраняются в защищённую коллекцию, доступную исключительно уполномоченной комиссии и правлению ОО «Чашмаи Ҳаёт».',
+      eyebrow: 'Стандарт защиты и подотчётности (ПСЭН / PSEA · Оценка МОМ 7/8)',
+      title: 'Сообщение о сексуальной эксплуатации, домогательствах или нарушении прав',
+      subtitle: 'Защита сотрудников и людей, с которыми взаимодействует ОО «Чашмаи хаёт», напрямую связана с миссией организации. Мы не приемлем сексуальные домогательства, эксплуатацию или злоупотребления (Кодекс поведения и Кадровая политика, утв. 2025).',
+      ctaButton: 'Заполнить интерактивную форму ПСЭН',
+      leafletBtn: 'Открыть / распечатать листовку ПСЭН',
+      guarantee1: 'Вы не обязаны указывать своё имя и адрес электронной почты (100% анонимно)',
+      guarantee2: 'Прямая передача ответственным сотрудникам: Хомидова Манзура, Бобоева Рафоат',
+      guarantee3: 'Ящик для жалоб: г. Худжанд, ул. Фирдавси 120, 2 этаж · chashmaihayottj@gmail.com',
+      modalTitle: 'Форма сообщения о нарушениях ПСЭН (PSEA)',
+      modalSubtitle: 'Ваше сообщение получит ответственный сотрудник, обязанный сохранять конфиденциальность и защищать тайну поступившей информации.',
+      zeroToleranceNotice: 'Если вы стали жертвой или свидетелем сексуальных домогательств или сексуальной эксплуатации и надругательств со стороны сотрудника ОО «Чашмаи хаёт» или на организованных нами мероприятиях, сообщите об этом конфиденциально. Вы также можете написать на chashmaihayottj@gmail.com или позвонить на +992 92 825 32 66.',
+      roleLabel: 'Вы подаёте жалобу, как:',
+      roleVictim: 'Пострадавший / Пострадавшая',
+      roleWitness: 'Свидетель',
+      officersNotice: 'Ответственные сотрудники: Хомидова Манзура, Бобоева Рафоат · Физический ящик для жалоб: г. Худжанд, ул. Фирдавси 120, 2 этаж (доступ только у ответственного лица).',
       categoryLabel: 'Категория обращения',
       categories: [
-        'Нарушение политики PSEA (эксплуатация / домогательства)',
+        'Сексуальные домогательства / эксплуатация (ПСЭН)',
         'Жалоба на качество или отказ в помощи бенефициару',
         'Защита прав при угрозе торговли людьми / насилия',
         'Финансовое нарушение или конфликт интересов',
         'Благодарность или предложение по улучшению сервиса',
       ],
-      anonymousToggle: 'Отправить полностью анонимно (личные данные не сохраняются)',
-      optionalContact: 'Контакт для обратной связи (необязательно в анонимном режиме)',
-      submitBtn: 'Отправить в закрытую комиссию',
-      successTitle: 'Обращение зарегистрировано',
-      successBody: 'Ваше сообщение безопасно передано в закрытый реестр ОО «Чашмаи Ҳаёт». При необходимости срочной помощи звоните +992 92 825 32 66.',
+      anonymousToggle: 'Сообщить полностью анонимно (имя и контакты не требуются)',
+      optionalContact: 'Email или телефон для обратной связи (если вам комфортно)',
+      submitBtn: 'Отправить конфиденциально',
+      successTitle: 'Обращение безопасно зарегистрировано',
+      successBody: 'Ваше сообщение передано ответственному сотруднику ОО «Чашмаи Ҳаёт» с соблюдением полной конфиденциальности. Горячая линия: +992 92 825 32 66 · chashmaihayottj@gmail.com.',
+    },
+    pseaVerification: {
+      eyebrow: 'Независимая верификация ООН / МОМ (Annex X)',
+      title: 'Оценка потенциала по вопросам ПСЭН (28 июля 2025)',
+      subtitle: 'Международная организация по миграции (МОМ) провела комплексную оценку внедрения стандартов предотвращения сексуальной эксплуатации и надругательств в ОО «Чашмаи Ҳаёт».',
+      scoreBadge: '7 из 8 баллов · Высокий потенциал',
+      assessedBy: 'Проверено: Наргис Бабаева, Специалист по вопросам ПСЭН (МОМ в Таджикистане) · 28.07.2025',
+      openPdfBtn: 'Открыть оригинал оценки МОМ (PDF)',
+    },
+    certificates: {
+      eyebrow: 'Институциональное признание и сертификация',
+      title: 'Архив сертификатов и международных наград',
+      subtitle: 'Подлинные свидетельства общественного доверия и многолетнего партнёрства с Сетью развития Ага Хана (AKDN), МОМ и гражданским обществом.',
+      inspectBtn: 'Увеличить документ',
     },
     geography: {
       eyebrow: 'География охвата',
@@ -748,28 +788,48 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       programsLabel: 'Барномаҳои фаъол',
     },
     whistleblowing: {
-      eyebrow: 'Меъёри ҳифз ва масъулиятшиносӣ (PSEA / CRM)',
-      title: 'Механизми шикоятҳои махфӣ ва алоқаи мутақобила',
-      subtitle: 'Мутобиқи меъёрҳои СММ, СБМ ва САҲА шумо метавонед беном дар бораи сифати кӯмак, ҳифзи ҳуқуқ ё вайронкунии сиёсати PSEA хабар диҳед.',
-      ctaButton: 'Фиристодани муроҷиат ё шикоят (Махфӣ)',
-      guarantee1: '100% беном мувофиқи хоҳиши муроҷиаткунанда',
-      guarantee2: 'Сабти мустақим ба бахши махфии комиссия',
-      guarantee3: 'Баррасӣ ва посух дар давоми 48 соат',
-      modalTitle: 'Муроҷиат ё шикояти махфӣ (PSEA)',
-      modalSubtitle: 'Ҳамаи паёмҳо ба коллексияи махфии Firestore захира мешаванд, ки танҳо дар Панели муҳаррир дастрас аст.',
+      eyebrow: 'Меъёри ҳифз ва масъулиятшиносӣ (ПСЭН / PSEA · Баҳои СБМ 7/8)',
+      title: 'Паём дар бораи истисмори шаҳвонӣ, озор ё вайронкунии ҳуқуқ',
+      subtitle: 'Ҳифзи кормандон ва одамоне, ки бо ТҶ «Чашмаи ҳаёт» ҳамкорӣ мекунанд, бо рисолати ташкилот робитаи мустақим дорад. Мо нисбат ба озор ва истисмори шаҳвонӣ сиёсати таҳаммулнопазирии пурра дорем.',
+      ctaButton: 'Пур кардани шакли интерактивии ПСЭН',
+      leafletBtn: 'Кушодан / чопи варақаи иттилоотии ПСЭН',
+      guarantee1: 'Шумо уҳдадор нестед ном ва почтаи худро нишон диҳед (100% беном)',
+      guarantee2: 'Равонасозии мустақим ба кормандони масъул: Ҳомидова Манзура, Бобоева Рафоат',
+      guarantee3: 'Қуттии шикоятҳо: ш. Хуҷанд, кӯч. Фирдавсӣ 120, ошёнаи 2 · chashmaihayottj@gmail.com',
+      modalTitle: 'Шакли муроҷиати махфӣ оид ба ПСЭН (PSEA)',
+      modalSubtitle: 'Паёми шуморо корманди масъул мегирад, ки уҳдадор аст махфият ва сирри маълумотро пурра ҳифз намояд.',
+      zeroToleranceNotice: 'Агар шумо қурбонӣ ё шоҳиди озори шаҳвонӣ ё истисмори шаҳвонӣ аз ҷониби корманди ТҶ «Чашмаи ҳаёт» шуда бошед, ба таври махфӣ хабар диҳед. Почтаи махсус: chashmaihayottj@gmail.com · +992 92 825 32 66.',
+      roleLabel: 'Шумо шикоятро ҳамчун кӣ пешниҳод мекунед:',
+      roleVictim: 'Ҷабрдида',
+      roleWitness: 'Шоҳид',
+      officersNotice: 'Кормандони масъул: Ҳомидова Манзура, Бобоева Рафоат · Қуттии шикоятҳо: ш. Хуҷанд, кӯч. Фирдавсӣ 120, ошёнаи 2.',
       categoryLabel: 'Навъи муроҷиат',
       categories: [
-        'Вайронкунии сиёсати PSEA (истисмор ё озор)',
+        'Озор ё истисмори шаҳвонӣ (ПСЭН)',
         'Шикоят аз сифати хизматрасонӣ ё кӯмак',
         'Хатари хариду фурӯши одамон / зӯроварӣ',
         'Вайронкунии молиявӣ ё бархӯрди манфиатҳо',
         'Ташаккур ё пешниҳод оид ба беҳтаркунии кор',
       ],
-      anonymousToggle: 'Фиристодани пурра беном (маълумоти шахсӣ захира намешавад)',
-      optionalContact: 'Тамос барои ҷавоб (дар реҷаи беном ҳатмӣ нест)',
-      submitBtn: 'Фиристодан ба комиссияи махфӣ',
-      successTitle: 'Муроҷиат ба қайд гирифта шуд',
-      successBody: 'Паёми шумо бехатар ба бахши махфии ТҶ «Чашмаи Ҳаёт» фиристода шуд. Барои кӯмаки фаврӣ: +992 92 825 32 66.',
+      anonymousToggle: 'Фиристодани пурра беном (ном ва тамос ҳатмӣ нест)',
+      optionalContact: 'Email ё телефон барои тамос (агар бароятон роҳат бошад)',
+      submitBtn: 'Фиристодан ба корманди масъул',
+      successTitle: 'Муроҷиат бехатар ба қайд гирифта шуд',
+      successBody: 'Паёми шумо бо риояи пурраи махфият ба корманди масъули ТҶ «Чашмаи Ҳаёт» фиристода шуд. Хати доимӣ: +992 92 825 32 66 · chashmaihayottj@gmail.com.',
+    },
+    pseaVerification: {
+      eyebrow: 'Арзёбии мустақили СММ / СБМ (Annex X)',
+      title: 'Арзёбии иқтидори ташкилот оид ба ПСЭН (28 июли 2025)',
+      subtitle: 'Созмони байналмилалии муҳоҷират (СБМ / IOM) мутобиқати сиёсатҳо ва механизмҳои ҳифзи ТҶ «Чашмаи Ҳаёт»-ро санҷида тасдиқ намуд.',
+      scoreBadge: '7 аз 8 хол · Иқтидори баланд',
+      assessedBy: 'Тасдиқкунанда: Наргис Бобоева, Мутахассиси ПСЭН (СБМ дар Тоҷикистон) · 28.07.2025',
+      openPdfBtn: 'Кушодани ҳуҷҷати аслии СБМ (PDF)',
+    },
+    certificates: {
+      eyebrow: 'Эътирофи расмӣ ва сертификатсия',
+      title: 'Бойгонии шаҳодатномаҳо ва сипосномаҳо',
+      subtitle: 'Ҳуҷҷатҳои аслии эътимоди ҷамъиятӣ ва шарикии бисёрсола бо Шабакаи рушди Оғохон (AKDN), СБМ ва ҷомеаи шаҳрвандӣ.',
+      inspectBtn: 'Дидани ҳуҷҷат',
     },
     geography: {
       eyebrow: 'Ҷуғрофияи фаъолият',
@@ -1032,28 +1092,48 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       programsLabel: 'Active Programs',
     },
     whistleblowing: {
-      eyebrow: 'Safeguarding & Accountability (PSEA / CRM)',
-      title: 'Confidential Feedback & Whistleblowing Mechanism',
-      subtitle: 'Aligned with UN, IOM, and OSCE accountability standards, anyone may confidentially or anonymously report safeguarding concerns, aid quality feedback, or PSEA violations.',
-      ctaButton: 'Submit Feedback or Complaint (Confidential)',
-      guarantee1: '100% optional anonymity — no name or phone required',
-      guarantee2: 'Encrypted routing to restricted Ethics & Safeguarding desk',
-      guarantee3: 'Reviewed and actioned within 48 hours',
-      modalTitle: 'Confidential Feedback or Complaint (PSEA)',
-      modalSubtitle: 'Submissions are saved directly to our restricted Firestore registry, accessible exclusively inside the authorized Editor Panel.',
+      eyebrow: 'Safeguarding & Accountability (PSEA · IOM Score 7/8)',
+      title: 'Confidential Sexual Exploitation, Abuse & Harassment Reporting',
+      subtitle: 'Protecting staff and everyone who interacts with PO "Chashmai Hayot" is central to our mission. We enforce zero tolerance toward sexual harassment, exploitation, or abuse under our Code of Conduct and HR Policy.',
+      ctaButton: 'Open Interactive PSEA Report Form',
+      leafletBtn: 'View / Print Official PSEA Leaflet',
+      guarantee1: 'You are never required to share your name or email (100% anonymous option)',
+      guarantee2: 'Handled confidentially by designated officers: Manzura Khomidova, Rafoat Boboeva',
+      guarantee3: 'Complaint box: 120 Firdousi St., 2nd floor, Khujand · chashmaihayottj@gmail.com',
+      modalTitle: 'Confidential PSEA Report Form',
+      modalSubtitle: 'Reports are routed strictly to our designated PSEA Safeguarding Officers obligated to protect confidentiality.',
+      zeroToleranceNotice: 'If you have experienced or witnessed sexual harassment, exploitation, or abuse involving PO Chashmai Hayot staff or events, please report confidentially via this form, email chashmaihayottj@gmail.com, or call +992 92 825 32 66.',
+      roleLabel: 'You are submitting this report as:',
+      roleVictim: 'Affected person / Victim',
+      roleWitness: 'Witness',
+      officersNotice: 'Designated Officers: Manzura Khomidova, Rafoat Boboeva · Physical lockbox: 120 Firdousi St., 2nd floor, Khujand (accessible strictly to designated officer).',
       categoryLabel: 'Report Category',
       categories: [
-        'PSEA Policy Violation (Sexual Exploitation / Abuse)',
+        'PSEA Violation (Sexual Exploitation / Harassment)',
         'Program Aid Quality or Service Complaint',
         'Trafficking / Exploitation / Domestic Abuse Threat',
         'Financial Misconduct or Conflict of Interest',
         'Service Feedback or Suggestion',
       ],
-      anonymousToggle: 'Submit completely anonymously (no personal details stored)',
-      optionalContact: 'Optional follow-up contact (not saved in anonymous mode)',
-      submitBtn: 'Submit to Restricted Desk',
-      successTitle: 'Report Logged Securely',
-      successBody: 'Your message has been securely logged in our restricted safeguarding queue. For urgent assistance, call +992 92 825 32 66.',
+      anonymousToggle: 'Submit completely anonymously (no name or email required)',
+      optionalContact: 'Optional follow-up email or phone (only if comfortable sharing)',
+      submitBtn: 'Submit Confidential Report',
+      successTitle: 'Report Logged Confidentially',
+      successBody: 'Your report has been securely transmitted to PO Chashmai Hayot’s designated Safeguarding Officer. Hotline: +992 92 825 32 66 · chashmaihayottj@gmail.com.',
+    },
+    pseaVerification: {
+      eyebrow: 'UN / IOM Independent Verification (Annex X)',
+      title: 'IOM Partner PSEA Capacity Assessment (July 28, 2025)',
+      subtitle: 'The International Organization for Migration (IOM) independently audited PO Chashmai Hayot’s institutional policies, staff training, and survivor safeguarding procedures.',
+      scoreBadge: '7 out of 8 · High Capacity',
+      assessedBy: 'Assessed by: Nargis Babaeva, PSEA Specialist (IOM Tajikistan) · 28 July 2025',
+      openPdfBtn: 'Open Original IOM Assessment (PDF)',
+    },
+    certificates: {
+      eyebrow: 'Institutional Recognition & Accreditation',
+      title: 'Official Certificates & Letters of Appreciation',
+      subtitle: 'Verified historical documentation of public certification and partnership with AKDN, IOM Tajikistan, and international civil society networks.',
+      inspectBtn: 'Inspect Document',
     },
     geography: {
       eyebrow: 'Geographic Reach',

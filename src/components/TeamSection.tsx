@@ -67,7 +67,7 @@ export function TeamAvatar({
 
   return (
     <div
-      className={`${sizeClass} relative rounded-full overflow-hidden shrink-0 ring-2 ring-teal-700/30 ring-offset-2 ring-offset-white bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-700 flex items-center justify-center text-white font-editorial font-bold select-none`}
+      className={`${sizeClass} relative rounded-full overflow-hidden shrink-0 ring-2 ring-[#C48422]/45 ring-offset-2 ring-offset-[#FAF7F2] bg-gradient-to-br from-[#073530] via-[#0D5C54] to-[#1D3E6E] flex items-center justify-center text-white font-editorial font-bold select-none`}
     >
       {safeUrl && !imgFailed ? (
         <img
@@ -177,22 +177,22 @@ export function TeamSection({
     <div className="space-y-8" ref={gridRef}>
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div className="max-w-2xl">
-          <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 font-editorial mb-2">
+          <h3 className="text-2xl sm:text-3xl font-bold text-stone-900 font-editorial mb-2">
             {title}
           </h3>
-          <p className="text-sm sm:text-base text-slate-600">{subtitle}</p>
+          <p className="text-sm sm:text-base text-stone-600">{subtitle}</p>
         </div>
 
         {/* Interactive Department Filter */}
         {availableDepartments.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-fit">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-white/80 border border-stone-200/80 rounded-xl w-fit">
             <button
               type="button"
               onClick={() => setDeptFilter('all')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 deptFilter === 'all'
-                  ? 'bg-white text-teal-800 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0D5C54] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
               {allLabel}
@@ -204,8 +204,8 @@ export function TeamSection({
                 onClick={() => setDeptFilter(dept)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   deptFilter === dept
-                    ? 'bg-white text-teal-800 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0D5C54] text-white shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 {TEAM_DEPARTMENT_LABELS[lang][dept]}
@@ -236,7 +236,7 @@ export function TeamSection({
               type="button"
               onClick={() => onSelectMember(member)}
               style={{ transitionDelay: `${delayMs}ms` }}
-              className={`group text-left bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 hover:border-teal-700/60 hover:-translate-y-1 hover:shadow-md transition-all duration-200 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${
+              className={`group text-left bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 hover:border-[#0D5C54]/60 hover:-translate-y-1 hover:shadow-md transition-all duration-200 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5C54] ${
                 dataSaver ? 'w-full' : 'w-[80vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none'
               } ${
                 revealed ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -251,26 +251,26 @@ export function TeamSection({
                     size="md"
                     zoomOnHover
                   />
-                  <span className="inline-block text-[11px] font-semibold tracking-wide text-teal-800 bg-teal-50/90 border border-teal-200/70 rounded-md px-2 py-0.5 shrink-0">
+                  <span className="inline-block text-[11px] font-semibold tracking-wide text-[#0D5C54] bg-[#0D5C54]/8 border border-[#0D5C54]/20 rounded-md px-2 py-0.5 shrink-0">
                     {deptLabel}
                   </span>
                 </div>
 
                 <div>
-                  <h4 className="text-base font-bold text-slate-900 leading-snug group-hover:text-teal-900 transition-colors">
+                  <h4 className="text-base font-bold text-stone-900 leading-snug group-hover:text-[#0D5C54] transition-colors">
                     {memberName}
                   </h4>
-                  <p className="text-xs font-medium text-teal-800 mt-1 leading-snug">
+                  <p className="text-xs font-medium text-[#0D5C54] mt-1 leading-snug">
                     {memberRole}
                   </p>
                 </div>
 
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-3">
+                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed line-clamp-3">
                   {memberBio}
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-teal-800 group-hover:text-amber-700 transition-colors">
+              <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-xs font-semibold text-[#0D5C54] group-hover:text-[#C48422] transition-colors">
                 <span>{detailsLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
               </div>
@@ -280,7 +280,7 @@ export function TeamSection({
       </div>
 
       {!dataSaver && filteredMembers.length > 1 && (
-        <p className="text-xs text-slate-500 sm:hidden">{swipeHint}</p>
+        <p className="text-xs text-stone-500 sm:hidden">{swipeHint}</p>
       )}
     </div>
   );
@@ -323,14 +323,14 @@ export function TeamMemberModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={name}
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl p-6 sm:p-8 space-y-6"
+        className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 shadow-xl p-6 sm:p-8 space-y-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -342,20 +342,20 @@ export function TeamMemberModal({
               size="xl"
             />
             <div className="min-w-0 space-y-1.5">
-              <span className="inline-block text-[11px] font-semibold tracking-wide text-teal-800 bg-teal-50 border border-teal-200/70 rounded-md px-2 py-0.5">
+              <span className="inline-block text-[11px] font-semibold tracking-wide text-[#0D5C54] bg-[#0D5C54]/10 border border-[#0D5C54]/20 rounded-md px-2 py-0.5">
                 {deptLabel}
               </span>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900 font-editorial leading-tight">
+              <h3 className="text-xl sm:text-2xl font-bold text-stone-900 font-editorial leading-tight">
                 {name}
               </h3>
-              <p className="text-xs sm:text-sm font-medium text-teal-800">{role}</p>
+              <p className="text-xs sm:text-sm font-medium text-[#0D5C54]">{role}</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+            className="p-2 rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-900 transition-colors cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -363,31 +363,31 @@ export function TeamMemberModal({
         </div>
 
         <div className="space-y-2">
-          <h4 className="text-xs font-semibold tracking-wider text-slate-500">
+          <h4 className="text-xs font-semibold tracking-wider text-stone-500">
             {experienceHeading}
           </h4>
-          <p className="text-sm sm:text-base text-slate-700 leading-relaxed whitespace-pre-line">
+          <p className="text-sm sm:text-base text-stone-700 leading-relaxed whitespace-pre-line">
             {bio}
           </p>
         </div>
 
         {quote && (
-          <blockquote className="py-4 border-y border-slate-200 space-y-2">
-            <Quote className="w-4 h-4 text-teal-700" aria-hidden="true" />
-            <p className="text-base sm:text-lg font-editorial italic text-slate-800 leading-relaxed">
+          <blockquote className="py-4 border-y border-stone-200 space-y-2">
+            <Quote className="w-4 h-4 text-[#C48422]" aria-hidden="true" />
+            <p className="text-base sm:text-lg font-editorial italic text-stone-800 leading-relaxed">
               «{quote}»
             </p>
           </blockquote>
         )}
 
         {(member.contactEmail || member.contactPhone) && (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
-            <div className="text-xs font-semibold text-slate-500">{contactsHeading}</div>
+          <div className="bg-[#FAF7F2] border border-stone-200 rounded-xl p-4 space-y-2.5">
+            <div className="text-xs font-semibold text-stone-500">{contactsHeading}</div>
             <div className="flex flex-wrap gap-4 text-sm">
               {member.contactEmail && (
                 <a
                   href={`mailto:${member.contactEmail}`}
-                  className="inline-flex items-center gap-2 text-teal-800 hover:text-teal-950 font-medium break-all"
+                  className="inline-flex items-center gap-2 text-[#0D5C54] hover:text-[#083D38] font-medium break-all"
                 >
                   <Mail className="w-4 h-4 shrink-0" />
                   <span>{member.contactEmail}</span>
@@ -396,9 +396,9 @@ export function TeamMemberModal({
               {member.contactPhone && (
                 <a
                   href={`tel:${member.contactPhone.replace(/\s+/g, '')}`}
-                  className="inline-flex items-center gap-2 text-slate-800 hover:text-teal-900 font-mono tabular-nums"
+                  className="inline-flex items-center gap-2 text-stone-800 hover:text-[#0D5C54] font-mono tabular-nums"
                 >
-                  <Phone className="w-4 h-4 shrink-0 text-teal-700" />
+                  <Phone className="w-4 h-4 shrink-0 text-[#0D5C54]" />
                   <span>{member.contactPhone}</span>
                 </a>
               )}

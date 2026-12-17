@@ -1,10 +1,12 @@
 import type {
   AnnualReportItem,
+  CertificateItem,
   Language,
   NewsArticle,
   PartnerItem,
   PolicyDocument,
   ProjectItem,
+  PseaStandardItem,
   PublicationItem,
   RegionalHubItem,
   TeamMemberItem,
@@ -1533,8 +1535,8 @@ export const BUDGET_ALLOCATION: Array<{
   {
     id: 'direct-programs',
     percent: 85,
-    barClass: 'bg-teal-700',
-    dotClass: 'bg-teal-700',
+    barClass: 'bg-[#0D5C54]',
+    dotClass: 'bg-[#0D5C54]',
     label: {
       ru: 'Прямые программы помощи бенефициарам',
       tj: 'Барномаҳои мустақими кӯмак ба баҳрагирандагон',
@@ -1549,8 +1551,8 @@ export const BUDGET_ALLOCATION: Array<{
   {
     id: 'community-dev',
     percent: 10,
-    barClass: 'bg-amber-500',
-    dotClass: 'bg-amber-500',
+    barClass: 'bg-[#C48422]',
+    dotClass: 'bg-[#C48422]',
     label: {
       ru: 'Развитие сообществ и партнёрских сетей',
       tj: 'Рушди ҷомеаҳо ва шабакаҳои шарикӣ',
@@ -1565,8 +1567,8 @@ export const BUDGET_ALLOCATION: Array<{
   {
     id: 'admin-audit',
     percent: 5,
-    barClass: 'bg-slate-600',
-    dotClass: 'bg-slate-600',
+    barClass: 'bg-[#1D3E6E]',
+    dotClass: 'bg-[#1D3E6E]',
     label: {
       ru: 'Административные расходы, комплаенс и аудит',
       tj: 'Хароҷоти маъмурӣ, комплаенс ва аудит',
@@ -2010,6 +2012,198 @@ export const REGIONAL_HUBS: RegionalHubItem[] = [
       en: 'Access Program Desk · Mon–Sat 9:00–17:00',
     },
     hotline: '+992 92 835 55 22',
+  },
+];
+
+export const IOM_PSEA_PDF_URL =
+  './assets/aistudio/___________IP_PSEA_Assesment_Chashmai_Hayot_Rus_Final_1b3586b3.pdf';
+
+export const IOM_PSEA_STANDARDS: PseaStandardItem[] = [
+  {
+    id: 'std-1',
+    number: 1,
+    verified: true,
+    title: {
+      ru: 'Организационная политика ПСЭН и Кодекс поведения',
+      tj: 'Сиёсати ташкилотии ПСЭН ва Кодекси рафтор',
+      en: 'Organizational PSEA Policy & Ethical Code of Conduct',
+    },
+    finding: {
+      ru: 'Утверждены Общим собранием в феврале 2025 года и соответствуют стандартам ООН/МОМ.',
+      tj: 'Моҳи феврали соли 2025 аз ҷониби Маҷлиси умумӣ тасдиқ гардида, ба меъёрҳои СММ/СБМ мутобиқ аст.',
+      en: 'Adopted by the General Assembly in Feb 2025 in full compliance with UN/IOM standards.',
+    },
+  },
+  {
+    id: 'std-2',
+    number: 2,
+    verified: true,
+    title: {
+      ru: 'Управление контрактами и субподрядчиками',
+      tj: 'Идоракунии шартномаҳо ва пудратчиён',
+      en: 'Contractual Governance & Sub-Partner Clauses',
+    },
+    finding: {
+      ru: 'Форма контрактов включает обязательные статьи по предотвращению СЭН и реагированию.',
+      tj: 'Шакли шартномаҳо бандҳои ҳатмии пешгирии СЭН ва вокунишро дар бар мегирад.',
+      en: 'Standard contracts embed mandatory PSEA prevention and reporting obligations.',
+    },
+  },
+  {
+    id: 'std-3',
+    number: 3,
+    verified: true,
+    title: {
+      ru: 'Кадровая проверка и трудовые обязательства',
+      tj: 'Санҷиши кадрҳо ва уҳдадориҳои меҳнатӣ',
+      en: 'Human Resources Vetting & Employment Standards',
+    },
+    finding: {
+      ru: 'Положение о кадровой политике чётко регламентирует отбор кандидатов и запрет домогательств.',
+      tj: 'Низомномаи сиёсати кадрӣ интихоби номзадҳо ва манъи озорро қатъиян танзим мекунад.',
+      en: 'HR policy governs background checks, zero-harassment rules, and staff PSEA duties.',
+    },
+  },
+  {
+    id: 'std-4',
+    number: 4,
+    verified: true,
+    title: {
+      ru: 'Обязательные тренинги персонала (МОМ / ЮНИСЕФ)',
+      tj: 'Омӯзиши ҳатмии кормандон (СБМ / ЮНИСЕФ)',
+      en: 'Mandatory Staff PSEA Training (IOM / UNICEF)',
+    },
+    finding: {
+      ru: 'Все сотрудники прошли онлайн-курс (с сертификатами МОМ/ЮНИСЕФ) и очный тренинг МОМ (февраль 2025).',
+      tj: 'Ҳамаи кормандон курси онлайнии СММ/СБМ ва тренинги февр. 2025-ро бо шаҳодатнома хатм карданд.',
+      en: '100% of staff hold IOM/UNICEF PSEA certificates and completed the Feb 2025 IOM training.',
+    },
+  },
+  {
+    id: 'std-5',
+    number: 5,
+    verified: true,
+    title: {
+      ru: 'Механизм отчётности и защиты осведомителей',
+      tj: 'Механизми ҳисоботдиҳӣ ва ҳифзи хабардиҳандагон',
+      en: 'Confidential Reporting & Whistleblower Protection',
+    },
+    finding: {
+      ru: 'Внедрены Политика информирования о нарушениях, ящик для жалоб в Худжанде и анонимная веб-форма.',
+      tj: 'Сиёсати хабардорӣ, қуттии шикоятҳо дар Хуҷанд ва шакли беноми сомона амал мекунанд.',
+      en: 'Active Whistleblowing Policy, physical lockbox in Khujand office, and anonymous web portal.',
+    },
+  },
+  {
+    id: 'std-6',
+    number: 6,
+    verified: true,
+    title: {
+      ru: 'Перенаправление и помощь пострадавшим',
+      tj: 'Равонасозӣ ва кӯмак ба ҷабрдидагон',
+      en: 'Victim Assistance & GBV Referral System',
+    },
+    finding: {
+      ru: 'Активный реестр проверенных служб помощи для своевременного перенаправления пострадавших.',
+      tj: 'Феҳристи фаъоли хизматрасониҳои санҷидашуда барои равонасозии фаврии ҷабрдидагон.',
+      en: 'Verified directory of medical, shelter, psychosocial, and legal support providers.',
+    },
+  },
+  {
+    id: 'std-7',
+    number: 7,
+    verified: true,
+    title: {
+      ru: 'Процедуры конфиденциальных расследований',
+      tj: 'Тартиби тафтишоти махфӣ',
+      en: 'Investigation Protocols & Case Handling',
+    },
+    finding: {
+      ru: 'Политика включает отдельный регламент разрешения споров, хранения тайн и расследований.',
+      tj: 'Сиёсат бахши махсуси ҳалли баҳсҳо, ҳифзи сир ва гузаронидани тафтишотро дорад.',
+      en: 'Documented investigation and ethics resolution workflow led by designated safeguarding officers.',
+    },
+  },
+  {
+    id: 'std-8',
+    number: 8,
+    verified: true,
+    title: {
+      ru: 'Корректирующие меры и мониторинг',
+      tj: 'Чораҳои ислоҳӣ ва мониторинг',
+      en: 'Corrective Action & Governance Review',
+    },
+    finding: {
+      ru: 'Регламентированы превентивные и корректирующие меры по итогам каждого рассмотрения (итоговая оценка МОМ: 7/8 — высокий потенциал).',
+      tj: 'Чораҳои ислоҳӣ муайян гардидаанд (баҳои ниҳоии СБМ: 7/8 — иқтидори баланд).',
+      en: 'Corrective governance measures established; rated High Capacity (7/8) by IOM on 28 July 2025.',
+    },
+  },
+];
+
+export const INSTITUTIONAL_CERTIFICATES: CertificateItem[] = [
+  {
+    id: 'cert-akdn-2009',
+    year: '2009',
+    imageUrl: './assets/aistudio/5193063946104017552_121_e72c5db7.jpg',
+    rotation: 180,
+    issuer: {
+      ru: 'Сеть развития Ага Хана (AKDN) · Программа гражданского общества',
+      tj: 'Шабакаи рушди Оғохон (AKDN) · Барномаи ҷомеаи шаҳрвандӣ',
+      en: 'Aga Khan Development Network (AKDN) · Civil Society Programme',
+    },
+    title: {
+      ru: 'Сертификат институциональной общественной сертификации (г. Душанбе)',
+      tj: 'Сертификати тасдиқи гузаштан аз сертификатсияи ҷамъиятӣ (ш. Душанбе)',
+      en: 'Institutional Civil Society Certification (Dushanbe)',
+    },
+    description: {
+      ru: 'Выдан ТҶ «Чашмаи Ҳаёт» 26 сентября 2009 года Консультационно-сертификационной комиссией с участием советников Президента РТ, депутатов Маджлиси намояндагон, Минюста и AKDN.',
+      tj: '26 сентябри соли 2009 ба ТҶ «Чашмаи Ҳаёт» аз ҷониби Комиссияи сертификатсионӣ бо иштироки намояндагони Дастгоҳи Президент, Маҷлиси намояндагон, Вазорати адлия ва AKDN дода шудааст.',
+      en: 'Awarded September 26, 2009 in Dushanbe by the Civil Society Certification Commission comprising representatives of the Presidential Administration, Parliament, Ministry of Justice, and AKDN.',
+    },
+  },
+  {
+    id: 'cert-iom-2004',
+    year: '2004',
+    imageUrl: './assets/aistudio/5193063946104017550_121_af100f16.jpg',
+    rotation: 90,
+    issuer: {
+      ru: 'Миссия Международной организации по миграции (МОМ / IOM) в Таджикистане',
+      tj: 'Намояндагии Созмони байналмилалии муҳоҷират (СБМ / IOM) дар Тоҷикистон',
+      en: 'International Organization for Migration (IOM) · Mission in Tajikistan',
+    },
+    title: {
+      ru: 'Благодарственное письмо за вклад в предотвращение торговли людьми',
+      tj: 'Сипоснома барои ҳамкории пурсамар дар пешгирии хариду фурӯши одамон',
+      en: 'Letter of Appreciation for Counter-Trafficking Cooperation',
+    },
+    description: {
+      ru: 'Подписано Главой Миссии МОМ в Таджикистане Махмудом Надери 18 декабря 2004 года в знак признания активного партнёрства ОО «Чашмаи Ҳаёт» в программах по противодействию торговле людьми.',
+      tj: '18 декабри соли 2004 аз ҷониби Роҳбари намояндагии СБМ дар Тоҷикистон Маҳмуд Нодирӣ барои саҳми фаъол дар барномаҳои пешгирии хариду фурӯши одамон имзо шудааст.',
+      en: 'Signed by IOM Head of Mission Mahmood Naderi on December 18, 2004 honoring PO Chashmai Hayot’s pioneering work in counter-trafficking across Tajikistan.',
+    },
+  },
+  {
+    id: 'cert-fidokor-istanbul',
+    year: '2012',
+    imageUrl: './assets/aistudio/5193063946104017551_121_1cee29e8.jpg',
+    rotation: 90,
+    issuer: {
+      ru: 'Международный технический семинар (Стамбул, Турция) · МОО «Фидокор»',
+      tj: 'Семинари байналмилалии техникӣ (Истанбул, Туркия) · ТҶ «Фидокор»',
+      en: 'Technical Seminar for Civil Society Development (Istanbul, Turkey) · NGO Fidokor',
+    },
+    title: {
+      ru: 'Международный сертификат: Расширение прав и возможностей женщин',
+      tj: 'Шаҳодатномаи байналмилалӣ: Тавонмандсозии занон (Women’s Empowerment)',
+      en: 'Certificate: Women’s Empowerment in Civil Society Development',
+    },
+    description: {
+      ru: 'Выдан учредителю и эксперту организации Рафоат Бобоевой по итогам международного технического семинара «Women’s Empowerment» по развитию гражданского общества в Стамбуле.',
+      tj: 'Ба муассис ва коршиноси ташкилот Рафоат Бобоева аз рӯи натиҷаҳои семинари байналмилалии техникӣ оид ба тавонмандсозии занон дар Истанбул тақдим шудааст.',
+      en: 'Awarded to founder and human rights specialist Rafoat Boboeva upon completing the Technical Seminar on Women’s Empowerment for Civil Society Development in Istanbul.',
+    },
   },
 ];
 
